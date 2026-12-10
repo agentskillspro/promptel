@@ -68,3 +68,12 @@ test('index.d.ts declares every library export and ships in the package', async 
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.ok(pkg.files.includes('index.d.ts'));
 });
+
+test('workflow and action files are valid YAML', async () => {
+  const { parseDocument } = await import('yaml');
+  const files = ['action.yml', ...fs.readdirSync(path.join(ROOT, '.github/workflows')).map((f) => `.github/workflows/${f}`)];
+  for (const f of files) {
+    const doc = parseDocument(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+    assert.deepEqual(doc.errors.map((e) => e.message), [], f);
+  }
+});
