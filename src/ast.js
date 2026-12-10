@@ -28,6 +28,15 @@ export const REMOVED_SECTIONS = {
 };
 
 export const NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
+/** Names that would collide with JavaScript object internals. */
+export const RESERVED_NAMES = ['__proto__', 'constructor', 'prototype'];
+export const MAX_DEPTH = 32;
+
+/** Set an own, enumerable property even for keys like "__proto__". */
+export function setOwn(obj, key, value) {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
+  return obj;
+}
 export const IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 export function emptyMeta() {
@@ -66,6 +75,13 @@ export function kebab(name) {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
     .toLowerCase();
+}
+
+/** A skill/file name: lowercase letters, digits and single hyphens, at most 64 chars. */
+export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+export function isValidSlug(s) {
+  return typeof s === 'string' && s.length <= 64 && SLUG_RE.test(s);
 }
 
 export function slugOf(ast) {

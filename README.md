@@ -16,7 +16,7 @@ npx -y @agentskillspro/promptel init TicketSummary
 
 A prompt in promptel is a small typed file instead of a string in your code:
 
-```
+```prompt
 prompt TicketTriage {
   meta {
     description: "Summarizes a support ticket and suggests a priority.";
@@ -105,14 +105,14 @@ code 4 tells you it didn't match. `--dry-run` shows the exact HTTP body without 
 ### "Fail the PR if a prompt is invalid"
 
 ```yaml
-- uses: agentskillspro/promptel@v0
+- uses: agentskillspro/promptel@v0.4.0
   with:
     path: prompts
     compile-skills: "true"   # also require every compiled skill to score 80+
 ```
 
 Errors appear as annotations on the changed lines. Without the action:
-`npx -y @agentskillspro/promptel validate prompts --format github`.
+`npx -y @agentskillspro/promptel@0.4.0 validate prompts --format github`.
 
 ### "Keep it in YAML"
 

@@ -13,6 +13,7 @@ Every diagnostic promptel reports has a code, a hint, and a link here. `promptel
 | [PT004](#pt004) | error | 2 | Cannot detect the file format |
 | [PT005](#pt005) | error | 2 | Output path already exists |
 | [PT007](#pt007) | error | 2 | Unknown error code |
+| [PT008](#pt008) | error | 2 | File too large |
 | [PT006](#pt006) | error | 2 | Path outside the allowed directory |
 | [PT101](#pt101) | error | 1 | Unexpected token |
 | [PT102](#pt102) | error | 1 | Unterminated string or text block |
@@ -44,6 +45,7 @@ Every diagnostic promptel reports has a code, a hint, and a link here. `promptel
 | [PT405](#pt405) | error | 3 | The model refused |
 | [PT406](#pt406) | error | 3 | Network error or timeout |
 | [PT407](#pt407) | error | 3 | Bad request to the provider |
+| [PT408](#pt408) | error | 2 | Live model calls are disabled here |
 | [PT501](#pt501) | error | 4 | Model output is not JSON |
 | [PT502](#pt502) | error | 4 | Model output does not match the schema |
 | [PT503](#pt503) | warning | 4 | Output truncated at maxTokens |
@@ -61,6 +63,8 @@ Every diagnostic promptel reports has a code, a hint, and a link here. `promptel
 | [PT801](#pt801) | warning | 0 | Setting ignored for this model |
 | [PT802](#pt802) | warning | 0 | Legacy syntax normalized |
 | [PT803](#pt803) | warning | 0 | Param declared but never used |
+| [PT805](#pt805) | warning | 0 | API key sent to a custom endpoint |
+| [PT305](#pt305) | error | 1 | Rendered prompt too large |
 | [PT804](#pt804) | warning | 0 | Using PROMPTEL_API_KEY |
 
 ## PT000
@@ -118,6 +122,14 @@ Fix: Pass --force to overwrite, or choose another path with -o.
 Cause: `promptel explain` was given a code that does not exist.
 
 Fix: Codes look like PT203. `promptel explain --all` lists every code.
+
+## PT008
+
+**File too large** (error, exit code 2)
+
+Cause: Prompt files are limited to 1 MB.
+
+Fix: Split the prompt, or move large inputs into params.
 
 ## PT006
 
@@ -367,6 +379,14 @@ Cause: The provider rejected the request, often because the model name does not 
 
 Fix: Check the model name. The provider message is included.
 
+## PT408
+
+**Live model calls are disabled here** (error, exit code 2)
+
+Cause: This promptel MCP server was started without --allow-live, so its run tool only uses the offline mock model.
+
+Fix: Use model "mock", or restart the server with `promptel mcp --allow-live` if real model calls are intended.
+
 ## PT501
 
 **Model output is not JSON** (error, exit code 4)
@@ -502,6 +522,22 @@ Fix: Run `promptel convert <file> --to <same format> -o <file> --force` to rewri
 Cause: The param does not appear in any template or expression.
 
 Fix: Use it with ${params.name}, or remove it.
+
+## PT805
+
+**API key sent to a custom endpoint** (warning, exit code 0)
+
+Cause: A provider key from the environment is being sent to the --base-url host instead of the provider's own API.
+
+Fix: Make sure you trust that host. Use PROMPTEL_API_KEY with openai-compatible for third-party endpoints.
+
+## PT305
+
+**Rendered prompt too large** (error, exit code 1)
+
+Cause: Rendering produced more than 2,000,000 characters or ran more than 100,000 loop iterations, usually because of nested loops over large lists.
+
+Fix: Pass smaller lists, or restructure the loops.
 
 ## PT804
 

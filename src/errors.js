@@ -43,6 +43,9 @@ export const CODES = Object.freeze({
   PT007: { title: 'Unknown error code', severity: E, exit: EXIT.USAGE,
     cause: '`promptel explain` was given a code that does not exist.',
     fix: 'Codes look like PT203. `promptel explain --all` lists every code.' },
+  PT008: { title: 'File too large', severity: E, exit: EXIT.USAGE,
+    cause: 'Prompt files are limited to 1 MB.',
+    fix: 'Split the prompt, or move large inputs into params.' },
   PT006: { title: 'Path outside the allowed directory', severity: E, exit: EXIT.USAGE,
     cause: 'The MCP server only reads and writes inside the directory it was started with (--dir).',
     fix: 'Use a path inside that directory, or restart the server with a wider --dir.' },
@@ -146,6 +149,10 @@ export const CODES = Object.freeze({
     cause: 'The provider rejected the request, often because the model name does not exist.',
     fix: 'Check the model name. The provider message is included.' },
 
+  PT408: { title: 'Live model calls are disabled here', severity: E, exit: EXIT.USAGE,
+    cause: 'This promptel MCP server was started without --allow-live, so its run tool only uses the offline mock model.',
+    fix: 'Use model "mock", or restart the server with `promptel mcp --allow-live` if real model calls are intended.' },
+
   // --- output ------------------------------------------------------------
   PT501: { title: 'Model output is not JSON', severity: E, exit: EXIT.OUTPUT,
     cause: 'The prompt declares output format "json" but the answer did not parse as JSON.',
@@ -204,6 +211,12 @@ export const CODES = Object.freeze({
   PT803: { title: 'Param declared but never used', severity: W, exit: EXIT.OK,
     cause: 'The param does not appear in any template or expression.',
     fix: 'Use it with ${params.name}, or remove it.' },
+  PT805: { title: 'API key sent to a custom endpoint', severity: W, exit: EXIT.OK,
+    cause: 'A provider key from the environment is being sent to the --base-url host instead of the provider\'s own API.',
+    fix: 'Make sure you trust that host. Use PROMPTEL_API_KEY with openai-compatible for third-party endpoints.' },
+  PT305: { title: 'Rendered prompt too large', severity: E, exit: EXIT.INVALID,
+    cause: 'Rendering produced more than 2,000,000 characters or ran more than 100,000 loop iterations, usually because of nested loops over large lists.',
+    fix: 'Pass smaller lists, or restructure the loops.' },
   PT804: { title: 'Using PROMPTEL_API_KEY', severity: W, exit: EXIT.OK,
     cause: 'PROMPTEL_API_KEY is a deprecated fallback for provider keys.',
     fix: 'Set the provider variable instead, for example ANTHROPIC_API_KEY.' },

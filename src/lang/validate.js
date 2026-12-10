@@ -4,7 +4,7 @@
 import { diag, didYouMean } from '../errors.js';
 import { checkValue, printType } from './types.js';
 import { parseExpr, parseTemplate, checkReferences, references, ExprError } from './expr.js';
-import { META_KEYS, OUTPUT_FORMATS, EFFORTS } from '../ast.js';
+import { META_KEYS, OUTPUT_FORMATS, EFFORTS, isValidSlug } from '../ast.js';
 
 /** Position lookup: the exact path, else the nearest ancestor that has one. */
 export function locate(locs, path) {
@@ -66,6 +66,8 @@ export function validateAst(ast, { file, locs } = {}) {
       if (!Array.isArray(v) || v.some((x) => typeof x !== 'string')) report('PT205', '`meta.tags` should be a list of strings', 'meta/tags');
     } else if (typeof v !== 'string') {
       report('PT205', `\`meta.${k}\` should be a string`, `meta/${k}`, `write it in quotes: ${k}: "${v}"`);
+    } else if (k === 'slug' && !isValidSlug(v)) {
+      report('PT205', `\`meta.slug\` "${v}" is not a valid name`, 'meta/slug', 'use lowercase letters, digits and single hyphens, at most 64 characters, e.g. "ticket-triage"');
     }
   }
 

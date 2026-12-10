@@ -8,6 +8,7 @@ import { parseType } from '../lang/types.js';
 import { diag, didYouMean } from '../errors.js';
 import {
   emptyAst, SECTIONS, META_KEYS, CONSTRAINT_KEYS, TECHNIQUES, REMOVED_TECHNIQUES, REMOVED_SECTIONS, NAME_RE,
+  RESERVED_NAMES, MAX_DEPTH, setOwn,
 } from '../ast.js';
 
 export function parsePrompt(src, { file } = {}) {
@@ -310,6 +311,7 @@ class Parser {
       const nameTok = c.peek();
       if (nameTok.type !== 'ident') throw c.error('PT101', `expected a param name, found ${describe(nameTok)}`, nameTok);
       c.next();
+      if (RESERVED_NAMES.includes(nameTok.value)) throw c.error('PT101', `\`${nameTok.value}\` is a reserved name`, nameTok, 'choose another param name');
       const optional = !!c.eat('punct', '?');
       c.expect('punct', ':', `\`:\` and a type after \`${nameTok.value}\``);
       const index = ast.params.length;
@@ -375,7 +377,7 @@ class Parser {
         if (k.type !== 'ident' && k.type !== 'string') throw c.error('PT101', `expected a key, found ${describe(k)}`, k);
         c.next();
         c.expect('punct', ':', '`:`');
-        out[k.value] = this.parseValue();
+        setOwn(out, k.value, this.parseValue());
         c.eatSep();
       }
     }
@@ -389,6 +391,7 @@ class Parser {
   parseNodes(base, offset) {
     const c = this.c;
     const nodes = [];
+    if (base.split('/').length > MAX_DEPTH * 2) throw c.error('PT101', `blocks are nested more than ${MAX_DEPTH} levels deep`);
     for (;;) {
       c.skipDocs();
       if (c.eat('punct', '}')) return nodes;
@@ -426,7 +429,7 @@ class Parser {
         this.loc(path, t);
         c.expect('punct', '(', '`(` after for');
         const v = c.expect('ident', undefined, 'a loop variable name');
-        if (v.value === 'params') throw c.error('PT101', 'the loop variable cannot be called `params`', v);
+        if (v.value === 'params' || RESERVED_NAMES.includes(v.value)) throw c.error('PT101', `the loop variable cannot be called \`${v.value}\``, v);
         c.expect('ident', 'of', '`of`');
         const of = this.captureExpr();
         c.expect('punct', '{', '`{`');

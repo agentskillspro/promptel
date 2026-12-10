@@ -6,6 +6,7 @@ import { diag, didYouMean } from '../errors.js';
 import { parseTypeString } from '../lang/types.js';
 import {
   emptyAst, SECTIONS, META_KEYS, CONSTRAINT_KEYS, TECHNIQUES, REMOVED_TECHNIQUES, REMOVED_SECTIONS, NAME_RE,
+  RESERVED_NAMES, MAX_DEPTH,
 } from '../ast.js';
 
 export function parseYamlPrompt(src, { file } = {}) {
@@ -149,8 +150,8 @@ class YamlParser {
         optional = true;
         name = name.slice(0, -1);
       }
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
-        this.report('PT101', `invalid param name \`${name}\``, keyNode, 'param names are letters, digits and underscores');
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || RESERVED_NAMES.includes(name)) {
+        this.report('PT101', `invalid param name \`${name}\``, keyNode, 'param names are letters, digits and underscores, and not __proto__, constructor or prototype');
         continue;
       }
       const index = ast.params.length;
@@ -193,7 +194,11 @@ class YamlParser {
   }
 
   /** A type: "string" / "string[]" / '"a" | "b"', a mapping (object) or [T] (array). */
-  yamlType(node, what) {
+  yamlType(node, what, depth = 0) {
+    if (depth > MAX_DEPTH) {
+      this.report('PT201', `${what}: types are nested more than ${MAX_DEPTH} levels deep`, node);
+      return null;
+    }
     if (isScalar(node) && typeof node.value === 'string') {
       const { type, diagnostics } = parseTypeString(node.value, this.file);
       for (const d of diagnostics) {
@@ -206,7 +211,7 @@ class YamlParser {
         this.report('PT201', `${what}: a list type is written [T] with exactly one item`, node);
         return null;
       }
-      const items = this.yamlType(node.items[0], what);
+      const items = this.yamlType(node.items[0], what, depth + 1);
       return items ? { kind: 'array', items } : null;
     }
     if (isMap(node)) {
@@ -232,7 +237,11 @@ class YamlParser {
           this.report('PT104', `field \`${name}\` is declared twice`, keyNode);
           continue;
         }
-        const type = this.yamlType(tnode, `field \`${name}\``);
+        if (RESERVED_NAMES.includes(name)) {
+          this.report('PT201', `\`${name}\` is a reserved field name`, keyNode);
+          continue;
+        }
+        const type = this.yamlType(tnode, `field \`${name}\``, depth + 1);
         if (type) fields.push({ name, optional, type, description });
       }
       return { kind: 'object', fields };
@@ -275,6 +284,10 @@ class YamlParser {
 
   parseBody(node, base) {
     if (node == null) return [];
+    if (base.split('/').length > MAX_DEPTH * 2) {
+      this.report('PT107', `blocks are nested more than ${MAX_DEPTH} levels deep`, node);
+      return [];
+    }
     if (isScalar(node) && typeof node.value === 'string') {
       this.loc(`${base}/0`, node);
       return [{ type: 'text', template: node.value }];

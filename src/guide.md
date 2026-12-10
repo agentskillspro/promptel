@@ -13,7 +13,7 @@ This guide is the complete reference. It is written for AI agents as much as for
 
 ## Rules for agents
 
-1. Pass `--json` to every command. stdout is then exactly one JSON envelope (below), even on failure.
+1. Pass `--json` to every command (except `mcp`, which speaks the MCP protocol on stdio). stdout is then exactly one JSON envelope (below), even on failure. `--json` may go before or after the command name.
 2. Check the exit code: `0` ok, `1` invalid file or params, `2` usage, `3` provider or AgentSkillsPro API, `4` the model's answer failed the output schema.
 3. On failure, read `errors[].hint`: it says how to fix the problem. `promptel explain <code>` says more.
 4. Follow `next`: the suggested next commands, with real file names filled in.
@@ -66,7 +66,7 @@ Every command prints this with `--json`:
 
 A file holds one prompt. Every section is optional except the name.
 
-```
+```prompt
 prompt TicketTriage {
   meta {
     title: "Support ticket triage";
@@ -81,10 +81,10 @@ prompt TicketTriage {
   }
 
   params {
-    /// The ticket text.            <- a /// comment documents the param
-    ticket: string;                 <- required
-    priority: "low" | "high" = "low";   <- enum with a default
-    areas?: string[];               <- optional
+    /// The ticket text.            (a /// comment documents the param)
+    ticket: string;                 // required
+    priority: "low" | "high" = "low";   // enum with a default
+    areas?: string[];               // optional
   }
 
   body {
@@ -178,7 +178,7 @@ were never executed and are rejected with `PT105`. `hooks` and `harmony` are rej
 
 `format: "json"` with a `schema` asks the provider for structured output and checks the answer:
 a non-JSON answer is `PT501` and a schema mismatch is `PT502`, both exit code 4, with the raw
-answer in `data.text` and the parsed one in `data.output`.
+answer in `data.text`, the parsed one in `data.output`, and every violation in `data.outputErrors`.
 
 ## The YAML format
 
@@ -239,12 +239,12 @@ All commands accept `--json`, `-q/--quiet` and `--no-color`.
 |---|---|---|
 | `validate [paths...]` | Check files and directories (default `.`; scans `*.prompt`, `*.prompt.yml`). `--format github` prints GitHub annotations. `--strict` fails on warnings. | `{files: [{file, format, name, ok, errors, warnings}], summary}` |
 | `render <file>` | The provider-neutral request, params filled in. `--text` prints only the user message. | `{file, name, params, request: {system, messages, settings, output}, text}` |
-| `run <file>` | Render, call the model, check the output. `--model provider/model`, `--provider`, `--base-url`, `--dry-run`, `--raw`, `--mock-response`. | `{provider, model, host, servedBy, stopReason, usage, text, output}` |
+| `run <file>` | Render, call the model, check the output. `--model provider/model`, `--provider`, `--base-url`, `--dry-run`, `--raw`, `--mock-response`. | `{provider, model, host, servedBy, stopReason, usage, text, output, outputErrors}` |
 | `convert <file>` | `--to prompt\|yaml` (default: the other format), `-o <path>`, `--force`, `--check` (exit 1 unless canonical). | `{from, to, content, written}` |
 | `compile <file>` | `--target skill\|mcp\|json` (default skill), `-o <dir>` (default `./skills`), `--stdout`, `--force`, `--pruf auto\|off\|npx`. | `{target, slug, files: [{path, bytes}], lint: {score, errors, warnings}, pruf}` |
 | `init [Name]` | Scaffold a prompt. `--format yaml`, `-o`, `--force`. | `{file, name, format}` |
 | `setup` | Install promptel's own Agent Skill into `.claude/skills/promptel/`. `--user` for `~/.claude/skills`, `--agents-md` to add a note to AGENTS.md. | `{files, scope}` |
-| `mcp` | Run the MCP server on stdio. `--dir` limits what it can read and write. | (long-running) |
+| `mcp` | Run the MCP server on stdio. `--dir` limits what it can read and write; `--allow-live` lets its `run` tool call real models. | (long-running; no `--json`) |
 | `share <file>` | Upload to AgentSkillsPro and get a link. `--dry-run`. Needs `ASP_API_KEY`. | `{id, url}` |
 | `publish <file>` | Compile to a skill and list it on the AgentSkillsPro marketplace. `--dry-run`, `--private`, `--price-cents`, `--skill-version`. | `{slug, version, url}` |
 | `guide` | This document. | `{markdown}` |
@@ -307,19 +307,25 @@ claude mcp add promptel -- npx -y @agentskillspro/promptel mcp
 codex mcp add promptel -- npx -y @agentskillspro/promptel mcp
 ```
 
-The server offers tools `validate`, `render`, `run` (mock unless you name a model), `convert`,
-`compile` and `guide`, each returning the same envelope as the CLI. Every valid prompt file
-under the directory is also an MCP prompt, with its params as arguments.
+The server offers tools `validate`, `render`, `run`, `convert`, `compile` and `guide`, each
+returning the same envelope as the CLI (as structured content). `run` only uses the offline mock
+model unless the server was started with `--allow-live`. Every valid prompt file under the
+directory is also an MCP prompt, with its params as arguments; the server never reads or writes
+outside its directory.
 
 ## CI
 
+Pin the version so a new release can't change your build:
+
 ```yaml
-- uses: agentskillspro/promptel@v0
+- uses: agentskillspro/promptel@v0.4.0      # the action installs this promptel version
   with:
     path: prompts
+    compile-skills: "true"                  # optional: also require compiled skills to score 80+
 ```
 
-Or without the action: `npx -y @agentskillspro/promptel validate prompts --format github`.
+Or without the action, in any CI: `npx -y @agentskillspro/promptel@0.4.0 validate prompts --format github`
+(exit code 1 fails the job; `--format github` turns errors into annotations on the pull request).
 
 ## Use with the AgentSkillsPro tools
 

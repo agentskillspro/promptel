@@ -79,6 +79,8 @@ export async function runPrompt(text, params = {}, opts = {}) {
       data.output = parsed;
       const errs = checkValue(schemaType, parsed, 'output');
       if (errs.length) {
+        data.outputErrors = errs.slice(0, 50);
+        if (errs.length > 50) data.outputErrorsOmitted = errs.length - 50;
         diagnostics.push(diag('PT502', `the answer does not match the output schema: ${errs[0].message}${errs.length > 1 ? ` (and ${errs.length - 1} more)` : ''}`, {
           hint: 'the parsed answer is in data.output',
         }));

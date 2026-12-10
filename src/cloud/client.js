@@ -2,6 +2,7 @@
 
 import { diag, PromptelError } from '../errors.js';
 import { VERSION } from '../version.js';
+import { isSafeUrl } from './config.js';
 
 export class AspClient {
   constructor({ url, apiKey, fetchImpl }) {
@@ -15,6 +16,9 @@ export class AspClient {
       throw new PromptelError(diag('PT701', 'this needs an AgentSkillsPro API key', {
         hint: 'set ASP_API_KEY (create one at https://console.agentskillspro.com/keys), or sign in with another AgentSkillsPro tool',
       }));
+    }
+    if (!isSafeUrl(this.url)) {
+      throw new PromptelError(diag('PT703', `refusing to talk to ${this.url}: the AgentSkillsPro API must use https`, { hint: 'fix ASP_API_URL (http is only allowed for localhost)' }));
     }
     let res;
     try {

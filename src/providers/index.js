@@ -136,6 +136,15 @@ export function resolveTarget({ model, provider, baseUrl, dryRun = false } = {},
   if (def.name === 'openai-compatible' && !baseURL) {
     throw new PromptelError(diag('PT402', 'openai-compatible needs a base URL', { hint: 'pass --base-url or set PROMPTEL_BASE_URL' }));
   }
+  if (baseUrl && key && from !== 'PROMPTEL_API_KEY' && def.baseURL && baseUrl !== def.baseURL) {
+    let host = baseUrl;
+    try {
+      host = new URL(baseUrl).host;
+    } catch {
+      // keep the raw value
+    }
+    warnings.push(diag('PT805', `${from} is being sent to ${host}`, { hint: 'only use --base-url with hosts you trust with this key' }));
+  }
   if (from === 'PROMPTEL_API_KEY') {
     warnings.push(diag('PT804', `using PROMPTEL_API_KEY for ${def.name}`, { hint: `set ${def.keyEnvs[0]} instead` }));
   }

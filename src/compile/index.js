@@ -5,8 +5,8 @@
 // Browser-safe: returns file contents; the CLI decides where to write them.
 
 import { stringify } from 'yaml';
-import { slugOf } from '../ast.js';
-import { diag } from '../errors.js';
+import { slugOf, isValidSlug } from '../ast.js';
+import { diag, PromptelError } from '../errors.js';
 import { printType, toJsonSchema } from '../lang/types.js';
 import { renderSymbolic, renderSystemSymbolic } from '../lang/render.js';
 import { lintSkill, saysWhenToUse } from './skill-lint.js';
@@ -167,6 +167,13 @@ export function compileJson(ast) {
 }
 
 export function compile(ast, target, opts = {}) {
+  // File names come from the slug: never let it be a path.
+  const slug = slugOf(ast);
+  if (!isValidSlug(slug)) {
+    throw new PromptelError(diag('PT601', `cannot compile: the name "${slug}" is not a valid skill or file name`, {
+      file: opts.file, hint: 'set meta.slug to lowercase letters, digits and single hyphens, e.g. "ticket-triage"',
+    }));
+  }
   if (target === 'skill') return compileSkill(ast, opts);
   if (target === 'mcp') return compileMcp(ast, opts);
   if (target === 'json') return compileJson(ast, opts);

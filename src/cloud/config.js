@@ -47,3 +47,15 @@ export function cloudConfig(env = process.env) {
   }
   return { url, apiKey, keySource, siteUrl: (env.PROMPTEL_SITE_URL || SITE_URL).replace(/\/+$/, '') };
 }
+
+/** Keys only travel over HTTPS (plain HTTP is allowed for localhost development). */
+export function isSafeUrl(u) {
+  try {
+    const x = new URL(u);
+    if (x.username || x.password) return false;
+    if (x.protocol === 'https:') return true;
+    return x.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(x.hostname);
+  } catch {
+    return false;
+  }
+}

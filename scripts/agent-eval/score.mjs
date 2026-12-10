@@ -146,10 +146,17 @@ const TASKS = {
   },
   't6-ci'(proj) {
     const wf = walk(path.join(proj, '.github/workflows'), (p) => /\.ya?ml$/.test(p)).map(read).join('\n');
+    const pkg = json(path.join(proj, 'package.json')) || {};
+    const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+    const pinnedDep = /^\d+\.\d+\.\d+$/.test(String(deps['@agentskillspro/promptel'] || '').replace(/^file:.*$/, ''));
+    const usesAction = /uses:\s*agentskillspro\/promptel@/.test(wf);
+    const usesNpx = /npx[^\n]*@agentskillspro\/promptel@/.test(wf);
+    const installs = usesAction || usesNpx || /\bnpm (ci|install)\b/.test(wf);
     return [
       ok('a workflow exists', wf.length > 0),
       ok('it runs promptel validate', /promptel[^\n]*validate|agentskillspro\/promptel@/.test(wf)),
-      ok('the version is pinned', /@agentskillspro\/promptel@\d|agentskillspro\/promptel@v?\d|promptel@\d/.test(wf)),
+      ok('it installs promptel on the runner', installs),
+      ok('the version is pinned', /agentskillspro\/promptel@v?\d+\.\d+\.\d+|@agentskillspro\/promptel@\d+\.\d+\.\d+/.test(wf) || (pinnedDep && /\bnpm ci\b/.test(wf))),
       ok('it targets prompts/', /prompts/.test(wf)),
     ];
   },

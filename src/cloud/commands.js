@@ -39,7 +39,7 @@ export async function cmdShare(file, opts, io) {
     };
   }
   const client = new AspClient({ url: cfg.url, apiKey: cfg.apiKey, fetchImpl: io.fetch });
-  if (!cfg.apiKey) await client.request('POST', '/v1/promptel/shares', payload); // throws PT701
+  if (!cfg.apiKey) await client.request('POST', '/v1/promptel/shares', payload); // no key: request() throws PT701 before any network call
   await client.requireCapability('promptel_share', 'prompt sharing');
   const res = await client.request('POST', '/v1/promptel/shares', payload);
   if (!res.ok) throw client.fail(res, 'sharing the prompt');
@@ -83,7 +83,7 @@ export async function cmdPublish(file, opts, io) {
     };
   }
   const client = new AspClient({ url: cfg.url, apiKey: cfg.apiKey, fetchImpl: io.fetch });
-  if (!cfg.apiKey) await client.request('POST', '/v1/marketplace/listings', listing); // throws PT701
+  if (!cfg.apiKey) await client.request('POST', '/v1/marketplace/listings', listing); // no key: request() throws PT701 before any network call
   await client.requireCapability('publish', 'marketplace publishing');
   const created = await client.request('POST', '/v1/marketplace/listings', listing);
   let resumed = false;
@@ -91,6 +91,9 @@ export async function cmdPublish(file, opts, io) {
   else if (!created.ok) throw client.fail(created, 'creating the listing');
   const up = await client.request('POST', `/v1/marketplace/listings/${encodeURIComponent(listing.slug)}/bundle`, {});
   if (!up.ok || !up.json || !up.json.upload_url) throw client.fail(up, 'getting an upload URL');
+  if (!/^https:\/\//.test(up.json.upload_url) && !(/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(up.json.upload_url))) {
+    throw new PromptelError(diag('PT703', 'the server returned an upload URL that is not https; refusing to upload'));
+  }
   if (up.json.max_bytes && b.bytes.length > up.json.max_bytes) {
     throw new PromptelError(diag('PT703', `the bundle is ${b.bytes.length} bytes; the limit is ${up.json.max_bytes}`));
   }

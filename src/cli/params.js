@@ -5,16 +5,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { diag, didYouMean, PromptelError } from '../errors.js';
 import { coerceFromString } from '../lang/types.js';
+import { shq } from './output.js';
+
+const bad = (message, hint) => new PromptelError(diag('PT003', message, hint ? { hint } : {}));
 
 export async function readStdin(io) {
   if (typeof io.stdinText === 'string') return io.stdinText;
   if (!io.stdin) return '';
+  if (io.stdin.isTTY) throw bad('nothing is piped on stdin', 'pipe the input in, e.g. cat input.txt | promptel ...');
   const chunks = [];
   for await (const c of io.stdin) chunks.push(typeof c === 'string' ? Buffer.from(c) : c);
   return Buffer.concat(chunks).toString('utf8');
 }
-
-const bad = (message, hint) => new PromptelError(diag('PT003', message, hint ? { hint } : {}));
 
 export async function collectParams(ast, opts, io) {
   let params = {};
@@ -32,7 +34,10 @@ export async function collectParams(ast, opts, io) {
     try {
       params = JSON.parse(raw);
     } catch (e) {
-      throw bad(`--params is not valid JSON: ${e.message}`, `example: --params '{"name": "value"}'`);
+      const looksLikePath = !/^\s*[[{"]/.test(raw) && /[./\\]/.test(raw);
+      throw bad(`--params is not valid JSON: ${e.message}`, looksLikePath
+        ? `to read a file, prefix it with @: --params @${opts.params}`
+        : `example: --params '{"name": "value"}', --params @params.json, or --set name=value`);
     }
     if (!params || typeof params !== 'object' || Array.isArray(params)) throw bad('--params must be a JSON object');
   }
@@ -63,6 +68,15 @@ export async function collectParams(ast, opts, io) {
     params[name] = r.value;
   }
   return params;
+}
+
+/** The param flags a user passed, re-quoted, for suggested follow-up commands. */
+export function paramFlags(opts) {
+  const out = [];
+  if (opts.params != null && opts.params !== '-') out.push(`--params ${shq(opts.params)}`);
+  for (const s of opts.set || []) out.push(`--set ${shq(s)}`);
+  if (opts.stdinParam) out.push(`--stdin-param ${shq(opts.stdinParam)}`);
+  return out.join(' ');
 }
 
 export function collectSet(value, previous) {

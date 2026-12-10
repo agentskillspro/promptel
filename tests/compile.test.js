@@ -76,6 +76,14 @@ test('long paragraphs are wrapped, code and tables are not', () => {
   assert.equal(wrapMarkdown('x'.repeat(200), 50), 'x'.repeat(200), 'unbreakable lines stay');
 });
 
+test('a slug can never be a path', async () => {
+  const { load } = await import('../src/core.js');
+  assert.throws(() => load('prompt P { meta { slug: "../../etc/x"; } }'), /PT205/);
+  const evil = ast('prompt P { }');
+  evil.meta.slug = '../escape';
+  for (const t of ['skill', 'mcp', 'json']) assert.throws(() => compile(evil, t), /PT601/);
+});
+
 test('mcp and json targets', () => {
   const a = ast(GOOD);
   const m = JSON.parse(compileMcp(a).files[0].content);

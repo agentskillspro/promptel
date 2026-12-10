@@ -10,7 +10,7 @@ installed, use `npx -y @agentskillspro/promptel` in its place.
 
 ## Rules
 
-- Pass `--json` to every command and read the envelope: `ok`, `data`, `errors[].hint`, `next`.
+- Pass `--json` to every command (not to `promptel mcp`) and read the envelope: `ok`, `data`, `errors[].hint`, `next`.
 - Exit codes: 0 ok, 1 invalid file or params, 2 usage, 3 provider or API, 4 answer failed the output schema.
 - Never ask the user for an API key or pass one as a flag. Keys come from environment variables.
 - Use `--model mock` to try a prompt offline. Ask the user before `run` with a real model: it costs money.
@@ -50,7 +50,7 @@ The compiled skill needs `meta.description` and `meta.useWhen` to score well.
 
 ## Language cheat sheet
 
-```
+```prompt
 prompt Name {
   meta { title: "..."; description: "..."; useWhen: "the user asks ..."; }
   context { role: "You are ..."; }                 // the system prompt

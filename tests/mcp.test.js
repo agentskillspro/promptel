@@ -31,7 +31,8 @@ test('tools: list and call, returning CLI envelopes', async () => {
   const c = await connect(dir);
   const { tools } = await c.listTools();
   assert.deepEqual(tools.map((t) => t.name), ['validate', 'render', 'run', 'convert', 'compile', 'guide']);
-  assert.match(tools.find((t) => t.name === 'run').description, /ask the user first/);
+  assert.match(tools.find((t) => t.name === 'run').description, /only runs the offline mock model/);
+  assert.equal(tools[0].outputSchema.type, 'object');
 
   const v = await c.callTool({ name: 'validate', arguments: {} });
   assert.equal(v.isError, true, 'broken.prompt fails');
@@ -48,6 +49,12 @@ test('tools: list and call, returning CLI envelopes', async () => {
   assert.equal(run.structuredContent.data.output.priority, 'low');
   const dry = await c.callTool({ name: 'run', arguments: { source: MINIMAL, params: { name: 'x' }, model: 'mock', dryRun: true } });
   assert.equal(dry.structuredContent.data.dryRun, true);
+  const live = await c.callTool({ name: 'run', arguments: { source: MINIMAL, params: { name: 'x' }, model: 'anthropic/claude-sonnet-5-5' } });
+  assert.equal(live.structuredContent.errors[0].code, 'PT408', 'live models are off unless the server allows them');
+  const liveDry = await c.callTool({ name: 'run', arguments: { source: MINIMAL, params: { name: 'x' }, model: 'anthropic/claude-sonnet-5-5', dryRun: true } });
+  assert.equal(liveDry.structuredContent.data.host, 'api.anthropic.com', 'a dry run of a real model is allowed');
+  const both = await c.callTool({ name: 'render', arguments: { source: MINIMAL, path: 'prompts/hello.prompt' } });
+  assert.equal(both.structuredContent.errors[0].code, 'PT002');
 
   const conv = await c.callTool({ name: 'convert', arguments: { path: 'prompts/hello.prompt', to: 'yaml' } });
   assert.match(conv.structuredContent.data.content, /^name: Hello/);
@@ -83,6 +90,28 @@ test('tools refuse paths outside the directory and report errors as envelopes', 
   assert.equal((await callTool('validate', {}, { root: emptyDir })).errors[0].code, 'PT001');
 });
 
+test('symlinks cannot escape the server directory', async () => {
+  const dir = project();
+  const outside = tmpdir();
+  fs.writeFileSync(path.join(outside, 'secret.prompt'), MINIMAL);
+  fs.symlinkSync(outside, path.join(dir, 'link'));
+  const c = await connect(dir);
+  const read = await c.callTool({ name: 'render', arguments: { path: 'link/secret.prompt', params: { name: 'x' } } });
+  assert.equal(read.structuredContent.errors[0].code, 'PT006');
+  const write = await c.callTool({ name: 'compile', arguments: { path: 'ticket.prompt', outDir: 'link' } });
+  assert.equal(write.structuredContent.errors[0].code, 'PT006');
+  assert.equal(fs.readdirSync(outside).length, 1, 'nothing was written outside');
+  const notWritten = await c.callTool({ name: 'compile', arguments: { source: 'prompt N { body { text`x`; } }', outDir: 'skills' } });
+  assert.equal(notWritten.structuredContent.data.written, false, 'written is false when lint errors stop the write');
+});
+
+test('live models can be enabled for the MCP server', async () => {
+  const r = await callTool('run', { source: MINIMAL, params: { name: 'x' }, model: 'mock' }, { root: tmpdir(), allowLive: true });
+  assert.equal(r.ok, true);
+  const noKey = await callTool('run', { source: MINIMAL, params: { name: 'x' }, model: 'anthropic/claude-sonnet-5-5' }, { root: tmpdir(), allowLive: true, env: {} });
+  assert.equal(noKey.errors[0].code, 'PT401');
+});
+
 test('prompts: every valid prompt file is an MCP prompt', async () => {
   const dir = project();
   const c = await connect(dir);
@@ -101,6 +130,8 @@ test('prompts: every valid prompt file is an MCP prompt', async () => {
   await assert.rejects(c.getPrompt({ name: 'ticket-triage', arguments: { ticket: 'x', priority: 'urgent' } }), /PT302/);
   const { resources } = await c.listResources();
   assert.equal(resources[0].uri, 'promptel://guide');
+  const tp = await c.getPrompt({ name: 'ticket-triage', arguments: { ticket: 'x' } });
+  assert.match(tp.messages[0].content.text, /Respond with only JSON that matches this schema:\n\{"type":"object"/, 'the output contract travels with the prompt');
   const res = await c.readResource({ uri: 'promptel://guide' });
   assert.match(res.contents[0].text, /# promptel guide/);
   await assert.rejects(c.readResource({ uri: 'promptel://nope' }));

@@ -49,6 +49,7 @@ export async function runCli(argv, io = {}) {
   const stdout = io.stdout || process.stdout;
   const stderr = io.stderr || process.stderr;
   const ctx = { ...io, env, cwd: io.cwd || process.cwd(), stdout, stderr };
+  if (ctx.stdinText === undefined && !ctx.stdin) ctx.stdin = process.stdin;
   const json = jsonRequested(argv, env);
   const c = color(useColor(stderr, env) && !argv.includes('--no-color'));
   let commandName = argv.find((a) => !a.startsWith('-')) || 'promptel';
@@ -80,7 +81,8 @@ export async function runCli(argv, io = {}) {
 
   const fail = (command, e) => {
     if (e instanceof PromptelError) {
-      return emit(command, { data: e.data ?? null, diagnostics: e.diagnostics, exit: e.exitCode, next: e.diagnostics[0] ? [`promptel explain ${e.diagnostics.find(isError)?.code || e.diagnostics[0].code}`] : [] });
+      const code = e.diagnostics.find(isError)?.code || e.diagnostics[0]?.code;
+      return emit(command, { data: e.data ?? null, diagnostics: e.diagnostics, exit: e.exitCode, next: e.next || (code ? [`promptel explain ${code}`] : []) });
     }
     const d = diag('PT000', `internal error: ${e && e.message ? e.message : String(e)}`);
     if (env.PROMPTEL_DEBUG && e && e.stack) stderr.write(e.stack + '\n');
@@ -105,7 +107,8 @@ export async function runCli(argv, io = {}) {
   const action = (name, fn) => async (...args) => {
     ran = name;
     const opts = args[args.length - 2] || {};
-    if (opts.format === 'github') format = 'github';
+    // --json wins over --format github, so stdout stays one parseable envelope.
+    if (opts.format === 'github' && !json) format = 'github';
     if (opts.quiet) ctx.quiet = true;
     result = await fn(...args.slice(0, -1), ctx);
   };
@@ -115,6 +118,7 @@ export async function runCli(argv, io = {}) {
     .name('promptel')
     .description('Write a prompt once as a typed .prompt file: validate it, run it on any model, and ship it as a Claude Agent Skill or MCP prompt.')
     .version(VERSION, '-V, --version')
+    .option('--json', 'print one JSON envelope on stdout (also accepted after the command)')
     .exitOverride()
     .configureOutput({
       getOutHelpWidth: () => 80,
@@ -146,7 +150,7 @@ export async function runCli(argv, io = {}) {
     .action(action('validate', (paths, opts, io) => C.cmdValidate(paths, opts, io)));
 
   PARAM_OPTS(common(program.command('render').argument('<file>', 'prompt file')))
-    .description('show the exact request the model would receive, with params filled in (no network)')
+    .description('show the provider-neutral request (system, user text, settings, output schema) with params filled in; no network. For the exact HTTP body use run --dry-run')
     .option('--text', 'print only the user message text')
     .addHelpText('after', examples(
       'promptel render ticket.prompt --set ticket="Login fails" --json',
@@ -218,6 +222,7 @@ export async function runCli(argv, io = {}) {
   program.command('mcp')
     .description('run an MCP server on stdio: tools for validate/render/run/convert/compile, and every prompt file as an MCP prompt')
     .option('--dir <dir>', 'directory the server may read and write (default: current directory)')
+    .option('--allow-live', 'let the run tool call real models (it uses the mock model otherwise)')
     .addHelpText('after', examples(
       'promptel mcp --dir prompts',
       'claude mcp add promptel -- npx -y @agentskillspro/promptel mcp',
@@ -226,7 +231,7 @@ export async function runCli(argv, io = {}) {
     .action(async (opts) => {
       ran = 'mcp';
       const { startStdioServer } = await import('../mcp/server.js');
-      await startStdioServer({ dir: opts.dir || ctx.cwd, env, cwd: ctx.cwd });
+      await startStdioServer({ dir: opts.dir || ctx.cwd, env, cwd: ctx.cwd, allowLive: !!opts.allowLive });
       result = { keepAlive: true };
     });
 

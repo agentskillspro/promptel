@@ -24,7 +24,9 @@ import { coerceFromString, printType } from '../lang/types.js';
 import { slugOf } from '../ast.js';
 import { diag, isError, PromptelError, EXIT } from '../errors.js';
 import { envelope } from '../cli/output.js';
-import { collectPromptFiles, display, writeOutput, packageFile } from '../cli/files.js';
+import { collectPromptFiles, display, writeOutput, packageFile, assertInside } from '../cli/files.js';
+import { ENVELOPE_SCHEMA } from '../schemas.js';
+import { toJsonSchema } from '../lang/types.js';
 import { VERSION } from '../version.js';
 
 const SOURCE_PROPS = {
@@ -90,26 +92,42 @@ export const TOOLS = [
 
 function inside(root, p) {
   const abs = path.resolve(root, p);
-  const rel = path.relative(root, abs);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
-    throw new PromptelError(diag('PT006', `${p} is outside the server directory`, { hint: `paths must be inside ${root}` }));
+  try {
+    assertInside(root, abs);
+  } catch (e) {
+    if (e instanceof PromptelError) {
+      throw new PromptelError(diag('PT006', `${p} is outside the server directory`, { hint: 'paths must stay inside the directory the server was started with (symlinks are followed)' }));
+    }
+    throw e;
   }
   return abs;
 }
 
+const MAX_SOURCE_BYTES = 1024 * 1024;
+
 function readInput(root, args) {
-  if (typeof args.source === 'string') return { text: args.source, file: null };
-  if (!args.path) throw new PromptelError(diag('PT002', 'pass either `path` or `source`'));
+  if (typeof args.source === 'string' && args.path) {
+    throw new PromptelError(diag('PT002', 'pass either `path` or `source`, not both'));
+  }
+  if (typeof args.source === 'string') {
+    if (args.source.length > MAX_SOURCE_BYTES) throw new PromptelError(diag('PT008', 'the prompt source is larger than 1 MB'));
+    return { text: args.source, file: null };
+  }
+  if (!args.path) throw new PromptelError(diag('PT002', 'pass either `path` (a prompt file in the server directory) or `source` (the prompt text)'));
   const abs = inside(root, args.path);
+  let st;
   try {
-    return { text: fs.readFileSync(abs, 'utf8'), file: display(abs, root) };
+    st = fs.statSync(abs);
   } catch {
     throw new PromptelError(diag('PT001', `no such file: ${args.path}`));
   }
+  if (!st.isFile()) throw new PromptelError(diag('PT001', `${args.path} is not a regular file`));
+  if (st.size > MAX_SOURCE_BYTES) throw new PromptelError(diag('PT008', `${args.path} is larger than 1 MB`));
+  return { text: fs.readFileSync(abs, 'utf8'), file: display(abs, root) };
 }
 
 /** Execute a tool. Returns an envelope (never throws). */
-export async function callTool(name, args = {}, { root, env = process.env } = {}) {
+export async function callTool(name, args = {}, { root, env = process.env, allowLive = false } = {}) {
   try {
     switch (name) {
       case 'validate': {
@@ -136,7 +154,11 @@ export async function callTool(name, args = {}, { root, env = process.env } = {}
       }
       case 'run': {
         const { text, file } = readInput(root, args);
-        const r = await runPrompt(text, args.params || {}, { file, model: args.model || 'mock', dryRun: !!args.dryRun, env });
+        const model = args.model || 'mock';
+        if (model !== 'mock' && !allowLive && !args.dryRun) {
+          throw new PromptelError(diag('PT408', `model "${model}" would call a paid API, and this server only runs the mock model`));
+        }
+        const r = await runPrompt(text, args.params || {}, { file, model, dryRun: !!args.dryRun, env });
         return envelope('run', { data: r.data, diagnostics: r.diagnostics });
       }
       case 'convert': {
@@ -149,14 +171,16 @@ export async function callTool(name, args = {}, { root, env = process.env } = {}
         const a = load(text, { file });
         const c = compile(a.ast, args.target || 'skill', { file });
         const out = [];
+        let written = false;
         if (args.outDir && !c.diagnostics.some(isError)) {
           const dir = inside(root, args.outDir);
           for (const f of c.files) {
-            const w = writeOutput(path.join(dir, f.path), f.content, { force: !!args.force, cwd: root, allowGenerated: true });
+            const w = writeOutput(path.join(dir, f.path), f.content, { force: !!args.force, cwd: root, allowGenerated: true, within: root });
             out.push({ path: w.path, bytes: w.bytes, content: f.content });
           }
+          written = true;
         } else for (const f of c.files) out.push({ path: f.path, bytes: Buffer.byteLength(f.content), content: f.content });
-        return envelope('compile', { data: { target: args.target || 'skill', slug: c.slug, files: out, lint: c.lint || null, written: !!args.outDir }, diagnostics: c.diagnostics });
+        return envelope('compile', { data: { target: args.target || 'skill', slug: c.slug, files: out, lint: c.lint || null, written }, diagnostics: c.diagnostics });
       }
       case 'guide':
         return envelope('guide', { data: { markdown: fs.readFileSync(packageFile('src/guide.md'), 'utf8') }, diagnostics: [] });
@@ -193,7 +217,9 @@ export function listPromptFiles(root) {
   return prompts;
 }
 
-export function createServer({ dir, env = process.env } = {}) {
+const { $schema: _s, $id: _i, ...ENVELOPE_OUTPUT } = ENVELOPE_SCHEMA;
+
+export function createServer({ dir, env = process.env, allowLive = false } = {}) {
   const root = path.resolve(dir || process.cwd());
   const server = new Server(
     { name: 'promptel', version: VERSION },
@@ -203,9 +229,15 @@ export function createServer({ dir, env = process.env } = {}) {
     },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    tools: TOOLS.map((t) => ({
+      ...t,
+      ...(t.name === 'run' && !allowLive ? { description: t.description.replace(/ Uses the offline mock[^]*$/, ' This server only runs the offline mock model (started without --allow-live); pass dryRun to preview a real request.') } : {}),
+      outputSchema: ENVELOPE_OUTPUT,
+    })),
+  }));
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
-    const env2 = await callTool(req.params.name, req.params.arguments || {}, { root, env });
+    const env2 = await callTool(req.params.name, req.params.arguments || {}, { root, env, allowLive });
     return {
       content: [{ type: 'text', text: JSON.stringify(env2, null, 2) }],
       structuredContent: env2,
@@ -246,7 +278,12 @@ export function createServer({ dir, env = process.env } = {}) {
     if (err) throw new Error(`${err.code}: ${err.message}`);
     const request = renderRequest(p.ast, resolved.values, { file: p.file });
     const user = request.messages.map((m) => m.content).join('\n\n');
-    const text = request.system ? `Instructions:\n${request.system}\n\n${user}` : user;
+    let text = request.system ? `Instructions:\n${request.system}\n\n${user}` : user;
+    if (p.ast.output.format === 'json') {
+      text += p.ast.output.schema
+        ? `\n\nRespond with only JSON that matches this schema:\n${JSON.stringify(toJsonSchema(p.ast.output.schema))}`
+        : '\n\nRespond with only a valid JSON value.';
+    } else if (p.ast.output.format === 'markdown') text += '\n\nRespond in Markdown.';
     return {
       description: skillDescription(p.ast) || p.ast.name,
       messages: [{ role: 'user', content: { type: 'text', text } }],
@@ -264,11 +301,11 @@ export function createServer({ dir, env = process.env } = {}) {
   return server;
 }
 
-export async function startStdioServer({ dir, env } = {}) {
-  const server = createServer({ dir, env });
+export async function startStdioServer({ dir, env, allowLive = false } = {}) {
+  const server = createServer({ dir, env, allowLive });
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  process.stderr.write(`promptel MCP server ${VERSION} serving ${path.resolve(dir || process.cwd())}\n`);
+  process.stderr.write(`promptel MCP server ${VERSION} serving ${path.resolve(dir || process.cwd())}${allowLive ? ' (live models allowed)' : ' (mock model only)'}\n`);
   return server;
 }
 

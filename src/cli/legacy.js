@@ -32,9 +32,11 @@ export function detectLegacy(argv) {
   const out = get('-o', '--output');
   let cmd;
   if (convert) {
-    cmd = `promptel convert ${shq(file)} --to ${convert === 'yml' ? 'yaml' : convert}${out ? ` -o ${shq(out)}` : ''}`;
+    const to = convert === 'yml' ? 'yaml' : ['yaml', 'prompt'].includes(convert) ? convert : 'yaml';
+    cmd = `promptel convert ${shq(file)} --to ${to}${out ? ` -o ${shq(out)}` : ''}`;
   } else {
-    const prov = provider === 'claude' ? 'anthropic' : provider;
+    const known = ['anthropic', 'openai', 'groq', 'claude'];
+    const prov = provider === 'claude' ? 'anthropic' : known.includes(provider) ? provider : null;
     cmd = `promptel run ${shq(file)}${prov ? ` --provider ${prov}` : ''}${params ? ` --params ${shq(params)}` : ''}`;
   }
   const keyVar = { openai: 'OPENAI_API_KEY', groq: 'GROQ_API_KEY' }[provider] || 'ANTHROPIC_API_KEY';

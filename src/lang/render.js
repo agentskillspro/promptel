@@ -38,13 +38,24 @@ export function resolveParams(ast, input = {}, { file } = {}) {
 }
 
 /** The request every provider receives. */
+const MAX_OUTPUT_CHARS = 2_000_000;
+const MAX_ITERATIONS = 100_000;
+
+function budget(ctx, chars, iterations = 0) {
+  ctx.chars += chars;
+  ctx.iterations += iterations;
+  if (ctx.chars > MAX_OUTPUT_CHARS || ctx.iterations > MAX_ITERATIONS) {
+    throw new PromptelError(diag('PT305', 'the rendered prompt is too large (over 2,000,000 characters or 100,000 loop iterations)', { file: ctx.file }));
+  }
+}
+
 export function renderRequest(ast, values, { file } = {}) {
   const env = { params: values };
   const system = ast.context
     .map((e) => renderTemplate(parseTemplate(e.template), env))
     .filter((s) => s.trim() !== '')
     .join('\n\n');
-  const user = renderNodes(ast.body, env, { file }).join('\n\n');
+  const user = renderNodes(ast.body, env, { file, chars: 0, iterations: 0 }).join('\n\n');
   const settings = {};
   for (const [k, v] of Object.entries(ast.constraints)) {
     if (k === 'stop' ? v && v.length : v != null) settings[k] = v;
@@ -71,8 +82,11 @@ function renderNodes(nodes, env, ctx) {
 
 function renderNode(n, env, ctx) {
   switch (n.type) {
-    case 'text':
-      return renderTemplate(parseTemplate(n.template), env);
+    case 'text': {
+      const s = renderTemplate(parseTemplate(n.template), env);
+      budget(ctx, s.length);
+      return s;
+    }
     case 'if':
       return renderNodes(evaluate(parseExpr(n.test), env) ? n.then : n.else, env, ctx).join('\n\n');
     case 'for': {
@@ -81,6 +95,7 @@ function renderNode(n, env, ctx) {
       if (!Array.isArray(list)) {
         throw new PromptelError(diag('PT304', `\`${n.of}\` is not a list, so the for loop cannot run`, { file: ctx.file }));
       }
+      budget(ctx, 0, list.length);
       return list.map((item) => renderNodes(n.body, { ...env, [n.var]: item }, ctx).join('\n\n')).filter((s) => s.trim() !== '').join('\n');
     }
     case 'chainOfThought': {

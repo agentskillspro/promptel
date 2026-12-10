@@ -129,6 +129,7 @@ export const anthropicProvider = {
   aliases: ['claude'],
   keyEnvs: ['ANTHROPIC_API_KEY'],
   defaultModel: 'claude-opus-5-5',
+  baseURL: 'https://api.anthropic.com',
   create({ apiKey, baseURL, env, client }) {
     return {
       prepare: (request, model) => prepareAnthropic(request, model, { baseURL, env }),

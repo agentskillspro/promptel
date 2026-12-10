@@ -16,7 +16,7 @@ import { kebab, slugOf, NAME_RE } from '../ast.js';
 import { formatFromFilename } from '../source/index.js';
 import { VERSION } from '../version.js';
 import { readPromptFile, collectPromptFiles, writeOutput, display, packageFile } from './files.js';
-import { collectParams } from './params.js';
+import { collectParams, paramFlags } from './params.js';
 import { shq } from './output.js';
 import { AST_SCHEMA, ENVELOPE_SCHEMA } from '../schemas.js';
 
@@ -61,18 +61,20 @@ export async function cmdValidate(paths, opts, io) {
       continue;
     }
     const a = analyze(text, { file });
-    diagnostics.push(...a.diagnostics);
+    // --strict: warnings count as errors everywhere (envelope, summary, exit code).
+    const ds = opts.strict ? a.diagnostics.map((d) => (isError(d) ? d : { ...d, severity: 'error', message: `${d.message} (an error under --strict)` })) : a.diagnostics;
+    diagnostics.push(...ds);
     results.push({
       file,
       format: a.format,
       name: a.ast.name,
-      ok: a.ok,
-      errors: a.diagnostics.filter(isError).length,
-      warnings: a.diagnostics.filter((d) => !isError(d)).length,
+      ok: !ds.some(isError),
+      errors: ds.filter(isError).length,
+      warnings: ds.filter((d) => !isError(d)).length,
     });
   }
   let exit = null;
-  if (opts.strict && diagnostics.some((d) => !isError(d)) && !diagnostics.some(isError)) exit = EXIT.INVALID;
+  if (diagnostics.some(isError) && diagnostics.filter(isError).every((d) => d.code.startsWith('PT8'))) exit = EXIT.INVALID;
   const summary = {
     files: results.length,
     ok: results.filter((r) => r.ok).length,
@@ -115,13 +117,10 @@ export async function cmdRender(file, opts, io) {
     }
     text = parts.join('\n\n') + '\n';
   }
-  const sets = opts.set && opts.set.length ? ' ' + opts.set.map((s) => `--set ${shq(s)}`).join(' ') : opts.params ? ` --params ${shq(opts.params)}` : '';
-  return {
-    data,
-    diagnostics: r.warnings,
-    next: [`promptel run ${shq(f.file)}${sets} --model mock --json`],
-    text,
-  };
+  const flags = paramFlags(opts);
+  const next = [`promptel run ${shq(f.file)}${flags ? ' ' + flags : ''} --model mock --json`];
+  if (opts.stdinParam || opts.params === '-') next[0] += '   # pipe the same input on stdin again';
+  return { data, diagnostics: r.warnings, next, text };
 }
 
 // --- run ---------------------------------------------------------------------------
@@ -138,16 +137,26 @@ export async function cmdRun(file, opts, io) {
       throw new PromptelError(diag('PT001', `cannot read ${mockResponse.slice(1)}`));
     }
   }
-  const r = await runPrompt(f.text, params, {
-    file: f.file,
-    model: opts.model,
-    provider: opts.provider,
-    baseUrl: opts.baseUrl,
-    dryRun: opts.dryRun,
-    mockResponse,
-    env: io.env,
-    clients: io.clients,
-  });
+  const flags = paramFlags(opts);
+  const retry = `promptel run ${shq(f.file)}${flags ? ' ' + flags : ''} --model mock --json`;
+  let r;
+  try {
+    r = await runPrompt(f.text, params, {
+      file: f.file,
+      model: opts.model,
+      provider: opts.provider,
+      baseUrl: opts.baseUrl,
+      dryRun: opts.dryRun,
+      mockResponse,
+      env: io.env,
+      clients: io.clients,
+    });
+  } catch (e) {
+    if (e instanceof PromptelError && ['PT401', 'PT403'].includes(e.code)) {
+      e.next = [retry + (opts.stdinParam || opts.params === '-' ? '   # pipe the same input on stdin again' : ''), 'promptel doctor --json'];
+    }
+    throw e;
+  }
   let text;
   if (r.data.dryRun) {
     text = `would send to ${r.data.host} (${r.data.provider}/${r.data.model}, chosen by ${r.data.selectedBy}):\n${JSON.stringify(r.data.request, null, 2)}\n`;
@@ -158,8 +167,10 @@ export async function cmdRun(file, opts, io) {
   }
   const next = [];
   if (r.data.provider === 'mock' && !r.data.dryRun) {
-    next.push('this answer came from the offline mock provider; for a real answer set ANTHROPIC_API_KEY (or another provider key) and pass --model anthropic/claude-sonnet-5-5');
+    r.data.note = 'This answer came from the offline mock model and only shows that the pipeline works. A real model needs a provider key in the environment (see promptel doctor).';
   }
+  const outErr = r.diagnostics.find((d) => d.code === 'PT502');
+  if (outErr) next.push(`promptel schema output ${shq(f.file)} --json`);
   return { data: r.data, diagnostics: r.diagnostics, next, text, raw: opts.raw };
 }
 
@@ -168,10 +179,12 @@ export async function cmdRun(file, opts, io) {
 export async function cmdConvert(file, opts, io) {
   const f = readPromptFile(file, io.cwd);
   const a = load(f.text, { file: f.file });
-  const to = opts.to || (opts.check ? a.format : a.format === 'yaml' ? 'prompt' : 'yaml');
-  if (to !== 'prompt' && to !== 'yaml') {
-    throw new PromptelError(diag('PT002', `--to must be prompt or yaml, not ${to}`));
+  if (opts.check && opts.to && opts.to !== a.format) {
+    throw new PromptelError(diag('PT002', `--check compares ${f.file} with its own (${a.format}) format, so it cannot be combined with --to ${opts.to}`, {
+      hint: `check formatting with: promptel convert ${shq(f.file)} --check; convert with: promptel convert ${shq(f.file)} --to ${opts.to} -o <new file>`,
+    }));
   }
+  const to = opts.to || (opts.check ? a.format : a.format === 'yaml' ? 'prompt' : 'yaml');
   const r = convertCore(f.text, to, { file: f.file });
   const diagnostics = r.warnings.filter((d) => !isError(d));
   if (opts.check) {
@@ -190,7 +203,8 @@ export async function cmdConvert(file, opts, io) {
     if (fmt && fmt !== to) {
       diagnostics.push(diag('PT802', `writing ${to} to a file named like ${fmt}`, { severity: 'warning', hint: to === 'yaml' ? 'name YAML prompts *.prompt.yml' : 'name DSL prompts *.prompt' }));
     }
-    const w = writeOutput(out, r.content, { force: opts.force || out === f.abs, cwd: io.cwd });
+    // Rewriting a file in its own format is formatting; converting it in place needs --force.
+    const w = writeOutput(out, r.content, { force: opts.force || (out === f.abs && to === a.format), cwd: io.cwd });
     written = w.path;
   }
   const next = written ? [`promptel validate ${shq(written)} --json`] : [];
@@ -215,14 +229,16 @@ export function runPruf(dir, mode, env) {
   let args;
   if (mode === 'npx') {
     cmd = 'npx';
-    args = ['-y', '@agentskillspro/pruf', 'check', dir, '--json'];
+    args = ['-y', '@agentskillspro/pruf@0', 'check', dir, '--json'];
   } else {
     const bin = env.PRUF_BIN || findPruf(env);
     if (!bin) return { ran: false, reason: 'pruf is not installed (https://pruf.agentskillspro.com); promptel used its built-in copy of pruf\'s rules' };
     cmd = bin;
     args = ['check', dir, '--json'];
   }
-  const r = spawnSync(cmd, args, { encoding: 'utf8', env, timeout: 60000 });
+  // pruf gets a minimal environment: no provider or AgentSkillsPro keys.
+  const minimal = { PATH: env.PATH || '', HOME: env.HOME || '', ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) };
+  const r = spawnSync(cmd, args, { encoding: 'utf8', env: minimal, timeout: 60000 });
   if (r.error || r.stdout.trim() === '') {
     return { ran: false, reason: `pruf did not run: ${r.error ? r.error.message : (r.stderr || '').trim().slice(0, 200)}` };
   }
@@ -254,7 +270,7 @@ export async function cmdCompile(file, opts, io) {
     for (const x of c.files) files.push({ path: x.path, bytes: Buffer.byteLength(x.content), content: x.content });
   } else if (!diagnostics.some(isError)) {
     for (const x of c.files) {
-      const w = writeOutput(path.join(outDir, x.path), x.content, { force: opts.force, cwd: io.cwd, allowGenerated: true });
+      const w = writeOutput(path.join(outDir, x.path), x.content, { force: opts.force, cwd: io.cwd, allowGenerated: true, within: outDir });
       files.push({ path: w.path, bytes: w.bytes, ...(w.unchanged ? { unchanged: true } : {}) });
     }
   }
@@ -432,7 +448,8 @@ export async function cmdDoctor(opts, io) {
     const { from } = keyFor(p, env);
     return {
       name: p.name,
-      ready: p.name === 'mock' || !p.needsKey || !!from,
+      ready: p.name === 'openai-compatible' ? !!env.PROMPTEL_BASE_URL : p.name === 'mock' || !p.needsKey || !!from,
+      ...(p.name === 'openai-compatible' && !env.PROMPTEL_BASE_URL ? { needs: 'PROMPTEL_BASE_URL or --base-url' } : {}),
       keyEnv: p.keyEnvs[0] || null,
       keyFound: from,
       defaultModel: p.defaultModel,

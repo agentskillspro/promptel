@@ -33,7 +33,16 @@ export function parseExpr(src) {
   };
   const where = () => (peek().type === 'eof' ? ' at the end of the expression' : ` near \`${src.slice(peek().start, peek().start + 12)}\``);
 
-  const ternary = () => {
+  let depth = 0;
+  const deeper = (fn) => {
+    if (++depth > 64) throw new ExprError('the expression is nested too deeply');
+    try {
+      return fn();
+    } finally {
+      depth--;
+    }
+  };
+  const ternary = () => deeper(() => {
     const test = or();
     if (isP('?')) {
       next();
@@ -43,7 +52,7 @@ export function parseExpr(src) {
       return { t: 'cond', test, a, b };
     }
     return test;
-  };
+  });
   const binary = (sub, ops) => () => {
     let left = sub();
     while (peek().type === 'punct' && ops.includes(peek().value)) {
@@ -52,13 +61,13 @@ export function parseExpr(src) {
     }
     return left;
   };
-  const unary = () => {
+  const unary = () => deeper(() => {
     if (isP('!') || isP('-')) {
       const op = next().value;
       return { t: 'un', op, a: unary() };
     }
     return postfix();
-  };
+  });
   const add = binary(unary, ['+', '-']);
   const rel = binary(add, ['<', '<=', '>', '>=']);
   const eq = binary(rel, ['==', '!=']);

@@ -128,3 +128,19 @@ test('shell word splitting', () => {
   assert.deepEqual(shellWords(`a "b c" 'd e' --x="y \\"z\\""`), ['a', 'b c', 'd e', '--x=y "z"']);
   assert.deepEqual(shellWords('--set a=""'), ['--set', 'a=']);
 });
+
+test('every prompt example in the docs is valid', async () => {
+  const { analyze } = await import('../src/core.js');
+  let count = 0;
+  for (const file of ['README.md', 'src/guide.md', 'skill/promptel/SKILL.md']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    for (const m of text.matchAll(/```(prompt|yaml)\n([\s\S]*?)```/g)) {
+      const src = m[2];
+      if (m[1] === 'yaml' && !/^name:/m.test(src)) continue; // CI snippets, not prompts
+      count++;
+      const a = analyze(src, { format: m[1] === 'yaml' ? 'yaml' : 'prompt' });
+      assert.deepEqual(a.diagnostics.filter((d) => d.severity === 'error'), [], `${file}: example ${count}`);
+    }
+  }
+  assert.ok(count >= 4, `found ${count} prompt examples`);
+});

@@ -10,13 +10,17 @@ and ship it as a Claude Agent Skill or MCP prompt.
 
 Options:
   -V, --version                   output the version number
+  --json                          print one JSON envelope on stdout (also
+                                  accepted after the command)
   -h, --help                      display help for command
 
 Commands:
   validate [options] [paths...]   check prompt files for syntax, type and
                                   reference errors (no network)
-  render [options] <file>         show the exact request the model would
-                                  receive, with params filled in (no network)
+  render [options] <file>         show the provider-neutral request (system,
+                                  user text, settings, output schema) with
+                                  params filled in; no network. For the exact
+                                  HTTP body use run --dry-run
   run [options] <file>            render the prompt, call a model, and check the
                                   answer against the output section
   convert [options] <file>        convert between the .prompt and YAML formats
@@ -88,8 +92,8 @@ Examples:
 ```text
 Usage: promptel render [options] <file>
 
-show the exact request the model would receive, with params filled in (no
-network)
+show the provider-neutral request (system, user text, settings, output schema)
+with params filled in; no network. For the exact HTTP body use run --dry-run
 
 Arguments:
   file                  prompt file
@@ -270,9 +274,11 @@ run an MCP server on stdio: tools for validate/render/run/convert/compile, and
 every prompt file as an MCP prompt
 
 Options:
-  --dir <dir>  directory the server may read and write (default: current
-               directory)
-  -h, --help   display help for command
+  --dir <dir>   directory the server may read and write (default: current
+                directory)
+  --allow-live  let the run tool call real models (it uses the mock model
+                otherwise)
+  -h, --help    display help for command
 
 Examples:
   $ promptel mcp --dir prompts

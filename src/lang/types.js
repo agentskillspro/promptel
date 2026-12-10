@@ -12,16 +12,18 @@
 import { tokenize } from '../source/lexer.js';
 import { Cursor, ParseError, describe } from '../source/cursor.js';
 import { diag, didYouMean } from '../errors.js';
+import { RESERVED_NAMES, MAX_DEPTH, setOwn } from '../ast.js';
 
 export const PRIMITIVES = ['string', 'number', 'integer', 'boolean', 'any'];
 
 /** Parse a type from a token cursor. Throws ParseError. */
-export function parseType(c) {
+export function parseType(c, depth = 0) {
   const start = c.peek();
-  const atoms = [parseAtom(c)];
+  if (depth > MAX_DEPTH) throw c.error('PT201', `types are nested more than ${MAX_DEPTH} levels deep`, start);
+  const atoms = [parseAtom(c, depth)];
   while (c.isPunct('|')) {
     c.next();
-    atoms.push(parseAtom(c));
+    atoms.push(parseAtom(c, depth));
   }
   if (atoms.length === 1) {
     const a = atoms[0];
@@ -39,7 +41,7 @@ function dedupe(xs) {
   return [...new Set(xs)];
 }
 
-function parseAtom(c) {
+function parseAtom(c, depth) {
   const t = c.peek();
   let type;
   if (t.type === 'ident') {
@@ -54,10 +56,10 @@ function parseAtom(c) {
     c.next();
     type = { kind: 'literal', value: t.value };
   } else if (t.type === 'punct' && t.value === '{') {
-    type = parseObject(c);
+    type = parseObject(c, depth);
   } else if (t.type === 'punct' && t.value === '(') {
     c.next();
-    type = parseType(c);
+    type = parseType(c, depth + 1);
     c.expect('punct', ')', '`)`');
   } else {
     throw c.error('PT201', `expected a type, found ${describe(t)}`, t);
@@ -71,7 +73,7 @@ function parseAtom(c) {
   return type;
 }
 
-function parseObject(c) {
+function parseObject(c, depth) {
   c.expect('punct', '{');
   const fields = [];
   const seen = new Set();
@@ -86,9 +88,10 @@ function parseObject(c) {
       throw c.error('PT101', `expected a field name, found ${describe(nameTok)}`, nameTok);
     }
     c.next();
+    if (RESERVED_NAMES.includes(nameTok.value)) throw c.error('PT201', `\`${nameTok.value}\` is a reserved field name`, nameTok);
     const optional = !!c.eat('punct', '?');
     c.expect('punct', ':', '`:` after the field name');
-    const type = parseType(c);
+    const type = parseType(c, depth + 1);
     if (seen.has(nameTok.value)) throw c.error('PT104', `field \`${nameTok.value}\` is declared twice`, nameTok);
     seen.add(nameTok.value);
     fields.push({ name: nameTok.value, optional, type, description });
@@ -152,7 +155,7 @@ export function toJsonSchema(t, description) {
     case 'array': s = { type: 'array', items: toJsonSchema(t.items) }; break;
     case 'object': {
       const properties = {};
-      for (const f of t.fields) properties[f.name] = toJsonSchema(f.type, f.description);
+      for (const f of t.fields) setOwn(properties, f.name, toJsonSchema(f.type, f.description));
       s = { type: 'object', properties, required: t.fields.filter((f) => !f.optional).map((f) => f.name), additionalProperties: false };
       break;
     }
@@ -172,7 +175,7 @@ export function toStrictJsonSchema(t, description) {
     const properties = {};
     for (const f of t.fields) {
       const inner = toStrictJsonSchema(f.type, f.description);
-      properties[f.name] = f.optional ? nullable(inner) : inner;
+      setOwn(properties, f.name, f.optional ? nullable(inner) : inner);
     }
     const s = { type: 'object', properties, required: t.fields.map((f) => f.name), additionalProperties: false };
     if (description) s.description = description;
@@ -198,7 +201,7 @@ export function stripNulls(t, v) {
     for (const [k, val] of Object.entries(v)) {
       const f = t.fields.find((x) => x.name === k);
       if (f && f.optional && val === null) continue;
-      out[k] = f ? stripNulls(f.type, val) : val;
+      setOwn(out, k, f ? stripNulls(f.type, val) : val);
     }
     return out;
   }
@@ -329,7 +332,7 @@ export function exampleValue(t, name = 'value') {
     case 'array': return [exampleValue(t.items, name)];
     case 'object': {
       const o = {};
-      for (const f of t.fields) if (!f.optional) o[f.name] = exampleValue(f.type, f.name);
+      for (const f of t.fields) if (!f.optional) setOwn(o, f.name, exampleValue(f.type, f.name));
       return o;
     }
     default: return null;

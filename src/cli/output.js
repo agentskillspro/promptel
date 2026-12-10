@@ -45,14 +45,17 @@ export function formatDiagnostic(d, c) {
   return lines.join('\n');
 }
 
+const escData = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+const escProp = (s) => escData(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
+
 export function formatGithub(d) {
   const props = [];
-  if (d.file) props.push(`file=${d.file}`);
+  if (d.file) props.push(`file=${escProp(d.file)}`);
   if (d.line) props.push(`line=${d.line}`);
   if (d.col) props.push(`col=${d.col}`);
-  props.push(`title=${d.code}`);
+  props.push(`title=${escProp(d.code)}`);
   const level = d.severity === 'error' ? 'error' : 'warning';
-  const msg = `${d.message}${d.hint ? ` (hint: ${d.hint})` : ''}`.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+  const msg = escData(`${d.message}${d.hint ? ` (hint: ${d.hint})` : ''}`);
   return `::${level} ${props.join(',')}::${msg}`;
 }
 
