@@ -34,7 +34,9 @@ test('versions agree', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.version, VERSION);
   const action = fs.readFileSync(path.join(ROOT, 'action.yml'), 'utf8');
-  assert.match(action, new RegExp(`default: ['"]?${VERSION.replace(/\./g, '\\.')}['"]?`));
+  assert.match(action, /version:[\s\S]*?default: "bundled"/, 'the action runs its own bundled copy by default');
+  const desc = /^description: (.*)$/m.exec(action)[1];
+  assert.ok(desc.length <= 125, `the action description is ${desc.length} characters; keep it under 125 for the Marketplace`);
   const alias = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages/promptel-alias/package.json'), 'utf8'));
   assert.equal(alias.version, VERSION);
   assert.equal(alias.dependencies['@agentskillspro/promptel'], VERSION);

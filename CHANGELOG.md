@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.4.0] - unreleased
+## [0.4.0] - 2026-12-10
 
 A rewrite. 0.3 parsed much more than it ran: prompts without a Harmony section never reached a
 model, and hooks, most techniques, constraints and output schemas were parsed and then ignored.
@@ -18,7 +18,7 @@ model, and hooks, most techniques, constraints and output schemas were parsed an
 - MCP server (`promptel mcp`): tools for every command, and every prompt file as an MCP prompt.
 - `promptel setup`: installs promptel's own Agent Skill.
 - `share` and `publish` for AgentSkillsPro (needs `ASP_API_KEY`).
-- GitHub Action (`agentskillspro/promptel@v0`).
+- GitHub Action (`agentskillspro/promptel@v0.4.0`), listed on the GitHub Marketplace. It runs the promptel bundled with the action, so it needs no npm download.
 - Lossless `.prompt` <-> `.prompt.yml` conversion, enforced by property-based tests; `convert --check`.
 
 ### Changed

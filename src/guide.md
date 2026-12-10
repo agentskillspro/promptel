@@ -318,7 +318,7 @@ outside its directory.
 Pin the version so a new release can't change your build:
 
 ```yaml
-- uses: agentskillspro/promptel@v0.4.0      # the action installs this promptel version
+- uses: agentskillspro/promptel@v0.4.0      # runs the promptel bundled with this tag; no npm download
   with:
     path: prompts
     compile-skills: "true"                  # optional: also require compiled skills to score 80+

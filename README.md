@@ -115,7 +115,9 @@ code 4 tells you it didn't match. `--dry-run` shows the exact HTTP body without 
     compile-skills: "true"   # also require every compiled skill to score 80+
 ```
 
-Errors appear as annotations on the changed lines. Without the action:
+The action is [on the GitHub Marketplace](https://github.com/marketplace/actions/promptel) and runs the
+promptel bundled with the tag you pin, so it needs no npm download. Errors appear as annotations on the
+changed lines. Without the action:
 `npx -y @agentskillspro/promptel@0.4.0 validate prompts --format github`.
 
 ### "Keep it in YAML"

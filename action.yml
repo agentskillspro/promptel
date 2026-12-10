@@ -1,5 +1,5 @@
 name: promptel
-description: Fail the pull request when a prompt file (.prompt / .prompt.yml) is invalid, and optionally check the Claude Agent Skills it compiles to.
+description: Fail pull requests with invalid prompt files (.prompt / .prompt.yml) and check the Claude skills they compile to.
 author: AgentSkillsPro
 branding:
   icon: file-text
@@ -9,15 +9,14 @@ inputs:
   path:
     description: File or directory of prompt files to check.
     default: "."
-  # The default is the promptel release this copy of the action shipped with, so
-  # pinning the action (@v0.4.0, @<sha>) also pins the CLI it runs. Release
-  # preflight fails if it differs from package.json.
+  # The default runs the promptel code in this copy of the action, so pinning the
+  # action (@v0.4.0, @<sha>) pins exactly what runs, with no npm download.
   version:
     description: >
-      promptel version from npm. Defaults to the version released with this
-      action; "latest" for the newest on npm, or "source" to run this checkout
-      of the action.
-    default: "0.4.0"
+      Which promptel to run. "bundled" (default) runs the copy shipped with this
+      version of the action; a version such as "0.4.0", or "latest", runs that
+      release from npm instead.
+    default: "bundled"
   compile-skills:
     description: Also compile every prompt to a Claude Agent Skill and fail if one scores below the threshold.
     default: "false"
@@ -31,13 +30,30 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Check the Node.js version
+      id: node
+      shell: bash
+      run: |
+        # promptel needs Node.js 22.15 or newer.
+        if node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=15)?0:1)' 2>/dev/null; then
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Set up Node.js 22 (the runner's Node.js is too old for promptel)
+      if: steps.node.outputs.ok != 'true'
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
     - name: Install promptel
       shell: bash
       env:
         VERSION: ${{ inputs.version }}
       run: |
-        if [ "$VERSION" = "source" ]; then
-          npm ci --omit=dev --no-audit --no-fund --prefix "$GITHUB_ACTION_PATH"
+        if [ "$VERSION" = "bundled" ] || [ "$VERSION" = "source" ]; then
+          npm ci --omit=dev --no-audit --no-fund --prefix "$GITHUB_ACTION_PATH" >/dev/null
           echo "PROMPTEL_CMD=node $GITHUB_ACTION_PATH/bin/promptel.js" >> "$GITHUB_ENV"
         else
           echo "PROMPTEL_CMD=npx -y @agentskillspro/promptel@$VERSION" >> "$GITHUB_ENV"

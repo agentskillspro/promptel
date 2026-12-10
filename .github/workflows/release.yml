@@ -17,24 +17,32 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
-      - name: "Preflight: tag, package.json, action.yml and the alias package agree"
+      - name: "Preflight: tag, package.json and the alias package agree"
         run: |
           tag="${GITHUB_REF_NAME#v}"
           pkg=$(node -p "require('./package.json').version")
           alias=$(node -p "require('./packages/promptel-alias/package.json').version")
-          action=$(grep -A6 '^  version:' action.yml | grep 'default:' | sed 's/.*"\(.*\)".*/\1/')
-          echo "tag=$tag package=$pkg alias=$alias action=$action"
-          test "$tag" = "$pkg" && test "$tag" = "$alias" && test "$tag" = "$action"
+          echo "tag=$tag package=$pkg alias=$alias"
+          test "$tag" = "$pkg" && test "$tag" = "$alias"
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # npm publishing runs only when an NPM_TOKEN secret is configured; the GitHub
+      # release (which the Marketplace listing of the action hangs off) is created either way.
       - name: Publish @agentskillspro/promptel
+        if: env.NODE_AUTH_TOKEN != ''
         run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Publish the promptel alias
+        if: env.NODE_AUTH_TOKEN != ''
         working-directory: packages/promptel-alias
         run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Note that npm publishing was skipped
+        if: env.NODE_AUTH_TOKEN == ''
+        run: echo "::warning title=npm::NPM_TOKEN is not set, so nothing was published to npm"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: GitHub release with the changelog entry
