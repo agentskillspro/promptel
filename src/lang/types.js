@@ -89,6 +89,7 @@ function parseObject(c, depth) {
     }
     c.next();
     if (RESERVED_NAMES.includes(nameTok.value)) throw c.error('PT201', `\`${nameTok.value}\` is a reserved field name`, nameTok);
+    if (/^\$|\?$/.test(nameTok.value) || nameTok.value === '') throw c.error('PT201', `field name \`${nameTok.value}\` cannot be empty, start with $ or end with ?`, nameTok);
     const optional = !!c.eat('punct', '?');
     c.expect('punct', ':', '`:` after the field name');
     const type = parseType(c, depth + 1);

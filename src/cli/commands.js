@@ -306,11 +306,12 @@ export async function cmdCompile(file, opts, io) {
 function initTemplate(name, format) {
   const slugText = kebab(name).replace(/-/g, ' ');
   if (format === 'yaml') {
-    return `name: ${name}
+    const q = (s) => JSON.stringify(s);
+    return `name: ${q(name)}
 meta:
-  title: ${slugText.charAt(0).toUpperCase() + slugText.slice(1)}
+  title: ${q(slugText.charAt(0).toUpperCase() + slugText.slice(1))}
   description: Describe what this prompt does in one sentence.
-  useWhen: the user asks for ${slugText}
+  useWhen: ${q(`the user asks for ${slugText}`)}
 context:
   role: You are a helpful assistant. Be concise and accurate.
 params:

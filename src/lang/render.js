@@ -87,7 +87,12 @@ function renderNodes(nodes, env, ctx) {
   const chunks = [];
   for (const n of nodes) {
     const s = renderNode(n, env, ctx);
-    if (s != null && s.trim() !== '') chunks.push(s);
+    if (s != null && s.trim() !== '') {
+      // Charge separators and generated markup (step labels, <examples>) too.
+      if (n.type === 'chainOfThought' || n.type === 'fewShot') budget(ctx, s.length);
+      budget(ctx, 2);
+      chunks.push(s);
+    }
   }
   return chunks;
 }

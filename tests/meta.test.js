@@ -58,3 +58,13 @@ test('no stale branding', () => {
     assert.doesNotMatch(s, /skelf|terraprompt|nudgelang|harmony-protocol|promptel\.dev/i, f);
   }
 });
+
+test('index.d.ts declares every library export and ships in the package', async () => {
+  const lib = await import('../src/index.js');
+  const dts = fs.readFileSync(path.join(ROOT, 'index.d.ts'), 'utf8');
+  for (const name of Object.keys(lib)) {
+    assert.match(dts, new RegExp(`export (function|const|class) ${name}\\b`), `${name} is not declared in index.d.ts`);
+  }
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.ok(pkg.files.includes('index.d.ts'));
+});

@@ -231,6 +231,16 @@ export async function runCli(argv, io = {}) {
     ))
     .action(async (opts) => {
       ran = 'mcp';
+      if (json) {
+        result = {
+          data: null,
+          diagnostics: [diag('PT002', '`promptel mcp` speaks the MCP protocol on stdio and has no --json output', {
+            hint: 'run it from an MCP client, e.g. claude mcp add promptel -- npx -y @agentskillspro/promptel mcp',
+          })],
+          exit: EXIT.USAGE,
+        };
+        return;
+      }
       const { startStdioServer } = await import('../mcp/server.js');
       await startStdioServer({ dir: opts.dir || ctx.cwd, env, cwd: ctx.cwd, allowLive: !!opts.allowLive });
       result = { keepAlive: true };

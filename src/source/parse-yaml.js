@@ -9,6 +9,11 @@ import {
   RESERVED_NAMES, MAX_DEPTH,
 } from '../ast.js';
 
+/** Descriptions lose trailing whitespace per line, exactly as /// comments do. */
+function normDoc(s) {
+  return s == null ? s : s.split('\n').map((l) => l.replace(/\s+$/, '')).join('\n');
+}
+
 export function parseYamlPrompt(src, { file } = {}) {
   const lc = new LineCounter();
   const doc = parseDocument(src, { lineCounter: lc, prettyErrors: false, uniqueKeys: true });
@@ -171,7 +176,7 @@ class YamlParser {
             def = this.plain(pv);
             this.loc(`params/${index}/default`, pv);
             if (def === null) this.report('PT202', `param \`${name}\` defaults to null`, pv, `make it optional instead: \`${name}?\``);
-          } else if (pk === 'description') description = this.str(pv, 'description');
+          } else if (pk === 'description') description = normDoc(this.str(pv, 'description'));
           else if (pk === 'required') required = this.plain(pv);
           else if (pk === 'optional') optional = this.plain(pv) === true || optional;
           else this.report('PT103', `unknown param key \`${pk}\``, pkn, 'param keys are type, enum, default, description, required');
@@ -229,7 +234,7 @@ class YamlParser {
           tnode = null;
           for (const { key: k2, keyNode: kn2, value: v2 } of this.pairs(value, `field \`${name}\``)) {
             if (k2 === '$type') tnode = v2;
-            else if (k2 === '$description') description = this.str(v2, 'description');
+            else if (k2 === '$description') description = normDoc(this.str(v2, 'description'));
             else this.report('PT103', `unknown key \`${k2}\` in field \`${name}\``, kn2, 'use $type and $description');
           }
         }
@@ -239,6 +244,10 @@ class YamlParser {
         }
         if (RESERVED_NAMES.includes(name)) {
           this.report('PT201', `\`${name}\` is a reserved field name`, keyNode);
+          continue;
+        }
+        if (/^\$|\?$/.test(name) || name === '') {
+          this.report('PT201', `field name \`${name}\` cannot be empty, start with $ or end with ?`, keyNode);
           continue;
         }
         const type = this.yamlType(tnode, `field \`${name}\``, depth + 1);

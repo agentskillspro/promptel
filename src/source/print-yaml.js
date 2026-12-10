@@ -12,20 +12,22 @@ export function printYaml(ast) {
   }
   if (Object.keys(meta).length) doc.meta = meta;
   if (ast.context.length) {
-    doc.context = {};
-    for (const e of ast.context) doc.context[e.key] = e.template;
+    // Maps keep insertion order for any key (plain objects reorder "1", "0"
+    // and drop "__proto__").
+    doc.context = new Map();
+    for (const e of ast.context) doc.context.set(e.key, e.template);
   }
   if (ast.params.length) {
-    doc.params = {};
+    doc.params = new Map();
     for (const p of ast.params) {
       const key = p.name + (!p.required && p.default === null ? '?' : '');
       const t = yamlType(p.type);
-      if (typeof t === 'string' && p.default === null && p.description == null) doc.params[key] = t;
+      if (typeof t === 'string' && p.default === null && p.description == null) doc.params.set(key, t);
       else {
         const v = { type: t };
         if (p.default !== null) v.default = p.default;
         if (p.description != null) v.description = p.description;
-        doc.params[key] = v;
+        doc.params.set(key, v);
       }
     }
   }
@@ -44,21 +46,33 @@ export function printYaml(ast) {
   // Block scalars can't represent every string (e.g. a whitespace-only line), so
   // check that the readable form reads back exactly; fall back to quoted strings,
   // and finally to JSON (which is valid YAML).
-  const want = JSON.stringify(doc);
+  const want = canon(doc);
   for (const o of [opts, { ...opts, blockQuote: false }]) {
     const out = stringify(doc, o);
-    if (JSON.stringify(parse(out)) === want) return out;
+    if (canon(parse(out, { mapAsMap: true })) === want) return out;
   }
-  return JSON.stringify(doc, null, 2) + '\n';
+  // Last resort: flow style with every scalar double-quoted, still YAML.
+  return stringify(doc, { ...opts, blockQuote: false, defaultStringType: 'QUOTE_DOUBLE', defaultKeyType: 'PLAIN' });
+}
+
+/** Order-sensitive structural fingerprint that treats Maps and objects alike. */
+function canon(v) {
+  const walk = (x) => {
+    if (x instanceof Map) return ['{}', ...[...x.entries()].map(([k, y]) => [String(k), walk(y)])];
+    if (Array.isArray(x)) return ['[]', ...x.map(walk)];
+    if (x && typeof x === 'object') return ['{}', ...Object.keys(x).map((k) => [k, walk(x[k])])];
+    return x;
+  };
+  return JSON.stringify(walk(v));
 }
 
 /** A type as YAML: a type string where possible, a mapping for objects, [T] for arrays of objects. */
 export function yamlType(t) {
   if (t.kind === 'object' && t.fields.length) {
-    const m = {};
+    const m = new Map();
     for (const f of t.fields) {
       const inner = yamlType(f.type);
-      m[f.name + (f.optional ? '?' : '')] = f.description != null ? { $type: inner, $description: f.description } : inner;
+      m.set(f.name + (f.optional ? '?' : ''), f.description != null ? { $type: inner, $description: f.description } : inner);
     }
     return m;
   }

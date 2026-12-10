@@ -36,6 +36,7 @@ export function supportsFallback(model) {
 }
 
 const JSON_ONLY = 'Respond with only a valid JSON value: no prose and no code fences.';
+const MARKDOWN = 'Format the answer in Markdown.';
 
 export function prepareAnthropic(request, model, { baseURL, env = {} } = {}) {
   const warnings = [];
@@ -57,6 +58,7 @@ export function prepareAnthropic(request, model, { baseURL, env = {} } = {}) {
     if (effortLevels(model).includes(s.effort)) outputConfig.effort = s.effort;
     else warnings.push(diag('PT801', `effort "${s.effort}" was not sent: ${model} does not support it`));
   }
+  if (request.output.format === 'markdown') system = system ? `${system}\n\n${MARKDOWN}` : MARKDOWN;
   if (request.output.format === 'json') {
     if (request.output.schema) outputConfig.format = { type: 'json_schema', schema: request.output.schema };
     else system = system ? `${system}\n\n${JSON_ONLY}` : JSON_ONLY;

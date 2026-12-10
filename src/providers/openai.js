@@ -4,6 +4,7 @@
 import { diag, PromptelError } from '../errors.js';
 
 const JSON_ONLY = 'Respond with only a valid JSON value: no prose and no code fences.';
+const MARKDOWN = 'Format the answer in Markdown.';
 
 /** OpenAI reasoning models reject non-default temperature/top_p. */
 function rejectsSampling(provider, model) {
@@ -17,6 +18,7 @@ export function prepareOpenAI(request, model, { provider, baseURL, defaultBase }
   let system = request.system || '';
   const body = { model };
   const strict = provider === 'openai';
+  if (request.output.format === 'markdown') system = system ? `${system}\n\n${MARKDOWN}` : MARKDOWN;
   if (request.output.format === 'json') {
     if (request.output.schema && strict) {
       body.response_format = {
@@ -43,7 +45,10 @@ export function prepareOpenAI(request, model, { provider, baseURL, defaultBase }
     if (rejectsSampling(provider, model)) warnings.push(diag('PT801', `${key} was not sent: ${model} does not accept it`));
     else body[wire] = s[key];
   }
-  if (s.stop && s.stop.length) body.stop = s.stop;
+  if (s.stop && s.stop.length) {
+    if (provider === 'openai' && /^o\d/.test(model)) warnings.push(diag('PT801', `stop was not sent: ${model} does not accept stop sequences`));
+    else body.stop = s.stop;
+  }
   if (s.effort) warnings.push(diag('PT801', `effort is not sent to ${provider}`));
   const url = baseURL || defaultBase || 'https://api.openai.com/v1';
   let host;
@@ -92,6 +97,7 @@ function family({ name, aliases = [], keyEnvs, defaultModel, baseURL, needsKey =
           const choice = (res.choices && res.choices[0]) || {};
           const message = choice.message || {};
           if (message.refusal) throw new PromptelError(diag('PT405', `the model declined: ${String(message.refusal).slice(0, 300)}`));
+          if (choice.finish_reason === 'content_filter') throw new PromptelError(diag('PT405', 'the provider filtered the answer (finish_reason content_filter)'));
           const warnings = [];
           if (choice.finish_reason === 'length') {
             warnings.push(diag('PT503', 'the answer was cut off at maxTokens', { hint: 'raise constraints.maxTokens' }));

@@ -104,3 +104,31 @@ test('budgets cover every expansion path and long expression chains', () => {
   yml += `${indent}text: x\n`;
   assert.ok(codes(yml).includes('PT107'));
 });
+
+test('code review fixes: YAML key order, field names, markdown, content filter, mcp --json', async () => {
+  const { convert } = await import('../src/core.js');
+  const { prepareOpenAI } = await import('../src/providers/openai.js');
+  const { prepareAnthropic } = await import('../src/providers/anthropic.js');
+  const src = 'prompt P { context { "1": "one"; "0": "zero"; "__proto__": "p"; } }';
+  const yaml = convert(src, 'yaml').content;
+  const back = analyze(yaml, { format: 'yaml' }).ast.context.map((c) => c.key);
+  assert.deepEqual(back, ['1', '0', '__proto__'], 'order and odd keys survive conversion');
+  assert.equal(parseTypeString('{ "a?": string }').diagnostics[0].code, 'PT201');
+  assert.equal(parseTypeString('{ "$type": string }').diagnostics[0].code, 'PT201');
+  const req = { system: null, messages: [{ role: 'user', content: 'u' }], settings: { stop: ['X'] }, output: { format: 'markdown', schema: null } };
+  assert.match(prepareAnthropic(req, 'claude-opus-5-5', {}).body.system, /Markdown/);
+  const o3 = prepareOpenAI(req, 'o3', { provider: 'openai' });
+  assert.equal(o3.body.stop, undefined);
+  assert.equal(o3.warnings[0].code, 'PT801');
+  assert.match(o3.body.messages[0].content, /Markdown/);
+  const filtered = { chat: { completions: { create: async () => ({ choices: [{ message: { content: '' }, finish_reason: 'content_filter' }] }) } } };
+  await assert.rejects(runPrompt('prompt T { body { text`x`; } }', {}, { model: 'openai/gpt-5-mini', env: { OPENAI_API_KEY: 'k' }, clients: { openai: filtered } }), (e) => e.code === 'PT405');
+  const mcpJson = await cli(['mcp', '--json']);
+  assert.equal(mcpJson.code, 2);
+  assert.equal(mcpJson.json.errors[0].code, 'PT002');
+  const dir = tmpdir();
+  assert.equal((await cli(['init', 'True', '--format', 'yaml', '--json'], { cwd: dir })).code, 0);
+  assert.equal((await cli(['validate', 'true.prompt.yml'], { cwd: dir })).code, 0, 'YAML scaffolds quote their scalars');
+  const markup = 'prompt P { params { a: string[]; } body { for (x of params.a) { technique { fewShot { example { input: ""; output: ""; } } } } } }';
+  assert.throws(() => render(markup, { a: Array.from({ length: 60000 }, () => '') }), /PT305/, 'generated markup is charged to the budget');
+});

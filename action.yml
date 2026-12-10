@@ -78,8 +78,8 @@ runs:
         out="$(mktemp -d "${RUNNER_TEMP:-/tmp}/promptel-skills-XXXXXX")"
         status=0
         # shellcheck disable=SC2086
-        files=$($PROMPTEL_CMD validate "$INPUT_PATH" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const f of JSON.parse(s).data.files) if(f.ok) console.log(f.file)})')
-        for f in $files; do
+        $PROMPTEL_CMD validate "$INPUT_PATH" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const f of JSON.parse(s).data.files) if(f.ok) console.log(f.file)})' > "$out/files.txt"
+        while IFS= read -r f; do
           # shellcheck disable=SC2086
           score=$($PROMPTEL_CMD compile "$f" --target skill -o "$out" --force --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const e=JSON.parse(s);console.log(e.ok&&e.data.lint?e.data.lint.score:-1)})')
           if [ "$score" -lt "$THRESHOLD" ]; then
@@ -88,5 +88,5 @@ runs:
           else
             echo "$f: skill score $score"
           fi
-        done
+        done < "$out/files.txt"
         exit "$status"
