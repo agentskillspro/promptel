@@ -1,0 +1,78 @@
+// Ported from the 0.3 problem_solver example: code(...) became a fenced code
+// block inside a text block, and hooks were removed.
+prompt FunctionDocs {
+  meta {
+    title: "Function documentation writer";
+    description: "Writes Markdown reference documentation for one function from its source code.";
+    useWhen: "the user asks to document a function, write a docstring page, or explain an API for other developers";
+    version: "2.1.0";
+  }
+
+  context {
+    role: "You are an experienced technical writer and software engineer.";
+  }
+
+  params {
+    functionName: string;
+    language: string;
+    /// The function's source code.
+    code: string;
+    audience: "developers" | "beginners" = "developers";
+  }
+
+  body {
+    text`Document the \`${params.functionName}\` function for ${params.audience}. It is written in ${params.language}.`;
+    technique {
+      fewShot {
+        example {
+          input: `
+            def calculate_total(items):
+                return sum(item.price for item in items)
+          `;
+          output: `
+            # calculate_total
+
+            Returns the total price of all items in a list.
+
+            ## Parameters
+            - items: a list of objects with a \`price\` attribute.
+
+            ## Returns
+            - float: the sum of the prices (0 for an empty list).
+          `;
+        }
+      }
+    }
+    text`
+      Here is the code:
+
+      \`\`\`${params.language}
+      ${params.code}
+      \`\`\`
+    `;
+    technique {
+      chainOfThought {
+        step("Signature") {
+          text`Describe the parameters and the return type.`;
+        }
+        step("Purpose") {
+          text`Explain what the function is for in one or two sentences.`;
+        }
+        step("Example") {
+          text`Give one short usage example.`;
+        }
+        step("Edge cases") {
+          text`List the edge cases and pitfalls a caller should know.`;
+        }
+      }
+    }
+  }
+
+  constraints {
+    maxTokens: 2000;
+  }
+
+  output {
+    format: "markdown";
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "persona": "cli-ergonomics",
+  "summary": "Ran top-level help, every listed subcommand’s help, and the requested offline workflows against examples. All six bundled prompts validated. Flag and parameter typos received useful spelling suggestions, and malformed prompts received line and column diagnostics. The biggest problems were a formatting check that recommends overwriting the source in a different format and a successful render whose suggested follow-up fails. The review used read-only commands, Bash process substitution for malformed inputs, and dry runs for real providers.",
+  "findings": [
+    {
+      "id": "CLI-01",
+      "severity": "P1",
+      "area": "Formatting and overwrite guidance",
+      "file": "src/cli/commands.js",
+      "finding": "Combining a format check with a target format tells users to overwrite their source with YAML while keeping its `.prompt` extension.",
+      "evidence": "`node bin/promptel.js convert examples/support_ticket.prompt --check` exited 0 with `examples/support_ticket.prompt is canonical`. Adding `--to yaml` exited 1 with `PT110` and the hint `rewrite it with: promptel convert examples/support_ticket.prompt --to yaml -o examples/support_ticket.prompt --force`. The overwrite command was not run.",
+      "fix": "Have `--check` check the input’s own format. If `--to` requests a different format, reject the combination and suggest a conversion to a separate file with the correct extension."
+    },
+    {
+      "id": "CLI-02",
+      "severity": "P1",
+      "area": "Suggested follow-up commands",
+      "file": "src/cli/commands.js",
+      "finding": "The render-to-run handoff drops the params file whenever the user supplies a `--set` override.",
+      "evidence": "`node bin/promptel.js render examples/support_ticket.prompt --params @examples/support_ticket.params.json --set priority=low --json | node -p 'JSON.parse(require(\"fs\").readFileSync(0)).next'` printed `promptel run examples/support_ticket.prompt --set priority=low --model mock --json`. Running `node bin/promptel.js run examples/support_ticket.prompt --set priority=low --model mock --json` exited 1 with `PT301 missing required param \\`ticket\\``.",
+      "fix": "Preserve the params source and all overrides in the suggested command. For stdin-backed inputs, explain how to supply stdin again."
+    },
+    {
+      "id": "CLI-03",
+      "severity": "P1",
+      "area": "Strict validation",
+      "file": "src/cli/commands.js",
+      "finding": "`validate --strict` reports success in the JSON envelope and file summary while returning a failure exit code. CI consumers can reach opposite conclusions from the same run.",
+      "evidence": "`node bin/promptel.js validate --strict --json <(printf '%s\\n' 'prompt Legacy { meta { name: \"Old name\"; } }')` exited 1 with `\"ok\": true`, `\"errors\": []`, `\"failed\": 0`, and `PT802` under `warnings`. The same command without `--json` printed `1/1 valid, 0 errors, 1 warning` and exited 1.",
+      "fix": "Promote warnings to errors for strict validation and derive the envelope, file summaries, human output, and exit status from that result."
+    },
+    {
+      "id": "CLI-04",
+      "severity": "P2",
+      "area": "Provider readiness",
+      "file": "src/cli/commands.js",
+      "finding": "`doctor` calls the OpenAI-compatible provider ready even when it lacks the base URL required to prepare a request.",
+      "evidence": "`node bin/promptel.js doctor` printed `ready   openai-compatible  default model default  (PROMPTEL_API_KEY)`. `node bin/promptel.js run examples/support_ticket.prompt --set ticket=x --provider openai-compatible --dry-run` exited 2 with `PT402 openai-compatible needs a base URL` and advised `--base-url` or `PROMPTEL_BASE_URL`.",
+      "fix": "Show `needs base URL` when `PROMPTEL_BASE_URL` is missing, with the CLI flag as an alternative. Describe readiness in terms of configuration."
+    },
+    {
+      "id": "CLI-05",
+      "severity": "P2",
+      "area": "Render versus provider dry run",
+      "file": "src/cli/index.js",
+      "finding": "Help promises that `render` shows the exact model request, but it shows the provider-neutral request. A user inspecting structured output can see a different schema from the one the provider receives.",
+      "evidence": "`node bin/promptel.js render --help` said `show the exact request the model would receive`. `node bin/promptel.js render examples/support_ticket.prompt --set ticket=x --json | node -p 'JSON.parse(require(\"fs\").readFileSync(0)).data.request.output.schema'` showed `area` as a string outside `required`. `node bin/promptel.js run examples/support_ticket.prompt --set ticket=x --model openai/gpt-5-mini --dry-run --json` showed `area` as a required nullable field in the HTTP body.",
+      "fix": "Use the guide’s term `provider-neutral request` in help and the README. Point users to `run --model … --dry-run` to inspect the provider-specific HTTP body."
+    },
+    {
+      "id": "CLI-06",
+      "severity": "P2",
+      "area": "Machine-readable output",
+      "file": "src/cli/index.js",
+      "finding": "`--format github` silently overrides `--json`, so a caller expecting the documented JSON envelope receives human-readable text.",
+      "evidence": "`node bin/promptel.js validate examples --json --format github` exited 0 and printed `ok    examples/creative_writer.prompt` through `6/6 valid, 0 errors, 0 warnings`. No JSON envelope was emitted.",
+      "fix": "Give `--json` precedence so stdout remains parseable, or reject conflicting output flags with a JSON usage error."
+    },
+    {
+      "id": "CLI-07",
+      "severity": "P2",
+      "area": "Parameter file errors",
+      "file": "src/cli/params.js",
+      "finding": "Forgetting the `@` on a params file produces a JSON syntax error whose hint never mentions file syntax.",
+      "evidence": "`node bin/promptel.js render examples/support_ticket.prompt --params examples/support_ticket.params.json` exited 2 with `PT003 --params is not valid JSON: Unexpected token 'e'` and the hint `example: --params '{\"name\": \"value\"}'`. The same example rendered successfully with `--params @examples/support_ticket.params.json`.",
+      "fix": "Include the `@` form in the parse-error hint. For path-like inputs, suggest adding `@` to the supplied argument."
+    },
+    {
+      "id": "CLI-08",
+      "severity": "P2",
+      "area": "MCP documentation",
+      "file": "src/guide.md",
+      "finding": "The guide tells agents to pass `--json` to every command, but the MCP server rejects it and never starts.",
+      "evidence": "`node bin/promptel.js mcp --json` exited 2 with `PT002` and `unknown option '--json'`. Its hint points to `promptel mcp --help`, which lists `--dir` and `--help`.",
+      "fix": "Document `mcp` as a stdio protocol command with no CLI envelope flag. Scope the guide’s blanket flag advice to commands that support it."
+    },
+    {
+      "id": "CLI-09",
+      "severity": "P3",
+      "area": "Raw output diagnostics",
+      "file": "src/cli/output.js",
+      "finding": "When a malformed raw answer has no trailing newline, the diagnostic runs into it on a terminal, and the hint refers to a field visible only in JSON mode.",
+      "evidence": "`node bin/promptel.js run examples/support_ticket.prompt --set ticket=x --model mock --mock-response 'not JSON' --raw` exited 4. Combined output showed `not JSONerror PT501 the answer is not valid JSON`, followed by `hint: the raw answer is in data.text`.",
+      "fix": "Keep raw stdout byte-for-byte intact. Add separation on stderr when both streams share a terminal and tailor the hint to raw mode."
+    }
+  ]
+}

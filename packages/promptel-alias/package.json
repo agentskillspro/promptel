@@ -1,0 +1,25 @@
+{
+  "name": "promptel",
+  "version": "0.4.0",
+  "description": "promptel moved to @agentskillspro/promptel. This package installs it and forwards the promptel command.",
+  "type": "module",
+  "bin": {
+    "promptel": "bin/promptel.js"
+  },
+  "main": "./index.js",
+  "files": ["bin", "index.js", "README.md"],
+  "dependencies": {
+    "@agentskillspro/promptel": "0.4.0"
+  },
+  "engines": {
+    "node": ">=22.15"
+  },
+  "author": "AgentSkillsPro",
+  "license": "MIT",
+  "homepage": "https://promptel.agentskillspro.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agentskillspro/promptel.git",
+    "directory": "packages/promptel-alias"
+  }
+}

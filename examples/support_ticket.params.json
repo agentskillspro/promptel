@@ -1,0 +1,1 @@
+{"ticket": "Since this morning every login attempt returns a 500 error. Our whole team is locked out of the dashboard.", "priority": "high", "areas": ["auth", "billing", "dashboard"]}

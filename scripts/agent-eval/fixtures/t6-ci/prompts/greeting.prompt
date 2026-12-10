@@ -1,0 +1,10 @@
+prompt Greeting {
+  params {
+    name: string;
+    tone: "warm" | "formal" = "warm";
+  }
+
+  body {
+    text`Write a ${params.tone} one-line greeting for ${params.name}.`;
+  }
+}

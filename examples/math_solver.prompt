@@ -1,52 +1,55 @@
+// Ported from the 0.3 example: the hooks section is gone (post-process the
+// --json output in your own code), and the step count is an integer.
 prompt MathProblemSolver {
   meta {
-    name: "Math Problem Solver";
-    version: "1.0";
-    description: "A prompt for solving mathematical problems step-by-step.";
+    title: "Math problem solver";
+    description: "Solves a math problem step by step and checks the answer.";
+    useWhen: "the user asks to solve, explain or check a math problem";
+    version: "1.1.0";
   }
 
   context {
     role: "You are an expert mathematician.";
-    background: "You have extensive knowledge in algebra, calculus, and problem-solving strategies.";
+    background: "You know algebra, calculus and problem-solving strategies, and you show your work.";
   }
 
   params {
+    /// The problem, in words or notation.
     problem: string;
-    difficulty: string = "medium";
-    steps?: number;
+    difficulty: "easy" | "medium" | "hard" = "medium";
+    /// Roughly how many steps the solution should take.
+    steps?: integer;
   }
 
   body {
-    text`Let's solve the following ${params.difficulty} mathematical problem:
+    text`
+      Solve this ${params.difficulty} math problem:
 
-    ${params.problem}
-
-    We'll break this down step-by-step to arrive at the solution.`;
-
+      ${params.problem}
+    `;
     technique {
       chainOfThought {
-        step("Understand the Problem") {
-          text`First, let's clearly state what we're trying to solve and identify the key information provided.`;
+        step("Understand the problem") {
+          text`State what we are solving for and list the information given.`;
         }
-        step("Devise a Plan") {
-          text`Now, let's outline our approach to solving this problem. What mathematical concepts or formulas will we need to apply?`;
+        step("Devise a plan") {
+          text`Name the concepts or formulas the solution needs.`;
         }
-        step("Execute the Plan") {
-          text`Let's carry out our plan, showing each mathematical step clearly.`;
+        step("Carry out the plan") {
+          text`Work through the solution, showing each step.`;
           if (params.steps) {
-            text`We'll aim to complete this in about ${params.steps} steps.`;
+            text`Aim for about ${params.steps} steps.`;
           }
         }
-        step("Review and Verify") {
-          text`Finally, let's check our solution. Does it make sense? Can we verify it in a different way?`;
+        step("Check the answer") {
+          text`Verify the result a second way, or by substituting it back.`;
         }
       }
     }
   }
 
   constraints {
-    maxTokens: 800;
-    temperature: 0.3;
+    maxTokens: 2000;
   }
 
   output {
@@ -54,20 +57,8 @@ prompt MathProblemSolver {
     schema: {
       solution: string,
       steps: string[],
-      verification: string
-    }
-  }
-
-  hooks {
-    preProcess(input) {
-      // Convert difficulty to lowercase for consistency
-      input.difficulty = input.difficulty.toLowerCase();
-      return input;
-    }
-    postProcess(output) {
-      // Add a confidence score based on the length and detail of the solution
-      output.confidence = Math.min(output.steps.length * 0.1, 1);
-      return output;
-    }
+      /// How the answer was checked.
+      verification: string,
+    };
   }
 }

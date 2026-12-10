@@ -128,3 +128,8 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# promptel
+reports/critic/*.log
+scripts/agent-eval/runs/
+*.tgz

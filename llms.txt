@@ -1,0 +1,30 @@
+# promptel
+
+> Write a prompt once as a typed .prompt file: validate it, run it on any model, and ship it as a Claude Agent Skill or MCP prompt. Node CLI and library, MIT, part of AgentSkillsPro.
+
+Install: `npm install -g @agentskillspro/promptel`, or run `npx -y @agentskillspro/promptel <command>`.
+
+For agents: pass `--json` to every command; stdout is one envelope `{ok, command, version, data, errors[{code, message, file, line, col, hint, docs}], warnings, next}`. Exit codes: 0 ok, 1 invalid file or params, 2 usage, 3 provider or API, 4 model output failed the output schema. Use `--model mock` to run without an API key. `promptel guide` prints the full reference.
+
+Workflow:
+1. `promptel init TicketSummary` - scaffold ticket-summary.prompt
+2. `promptel validate . --json` - check every prompt file
+3. `promptel render ticket-summary.prompt --set input=hi --json` - the exact prompt, offline
+4. `promptel run ticket-summary.prompt --set input=hi --model mock --json` - try it offline
+5. `promptel compile ticket-summary.prompt --target skill --json` - write skills/<slug>/SKILL.md
+
+## Docs
+
+- [Guide (full reference)](https://promptel.agentskillspro.com/docs/guide/): language, commands, JSON output, error codes
+- [Getting started](https://promptel.agentskillspro.com/docs/getting-started/)
+- [File format](https://promptel.agentskillspro.com/docs/file-format/)
+- [CLI reference](https://promptel.agentskillspro.com/docs/cli/)
+- [Error codes](https://promptel.agentskillspro.com/docs/errors/)
+- [Compile to a Claude Agent Skill](https://promptel.agentskillspro.com/docs/compile-to-skill/)
+- [MCP server](https://promptel.agentskillspro.com/docs/mcp-server/)
+- [promptel's own Agent Skill](https://github.com/agentskillspro/promptel/blob/main/skill/promptel/SKILL.md)
+
+## Optional
+
+- [Source](https://github.com/agentskillspro/promptel)
+- [AgentSkillsPro](https://www.agentskillspro.com): pruf (does my skill fire?), serum (which model should run it?), kungfu (is my skill safe?), skillsdbg (what does my skill send?)

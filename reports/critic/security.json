@@ -1,0 +1,132 @@
+{
+  "persona": "security",
+  "summary": "An untrusted prompt can write outside the selected CLI or MCP output directory through its compilation slug. MCP symlinks independently bypass the server’s read and write boundary. I also found credential routing and diagnostic disclosure risks, object-local prototype mutation, and unbounded rendering. The expression grammar has no direct route to filesystem access, environment variables, or function calls through file or JSON input. Findings are based on source inspection of the working tree. I made no changes and sent no network requests.",
+  "findings": [
+    {
+      "id": "SEC-01",
+      "severity": "P0",
+      "area": "CLI and MCP compile path traversal",
+      "file": "src/compile/index.js:137",
+      "finding": "A prompt-controlled slug can escape the selected output directory and the MCP server root. The JSON and MCP targets can create files outside the intended directory without force. Force can replace existing files matching the generated suffix.",
+      "evidence": "src/ast.js:71 returns meta.slug verbatim. src/lang/validate.js:58 checks its type but imposes no filename restrictions. src/compile/index.js:150 and :166 incorporate it into filenames. src/cli/commands.js:251–257 joins those names with the output directory. src/mcp/server.js:152–155 checks only outDir before joining the generated filename. The skill target has a separate slug check.",
+      "fix": "Validate slugs as single portable filename components for every target. Validate each final destination against the selected output directory and, in MCP, the server root before opening it."
+    },
+    {
+      "id": "SEC-02",
+      "severity": "P1",
+      "area": "MCP filesystem confinement",
+      "file": "src/mcp/server.js:91",
+      "finding": "A symlink under the MCP root can point reads or writes outside it. This affects prompt reads, explicit validation targets, and compilation destinations, including dangling destination symlinks.",
+      "evidence": "src/mcp/server.js:91–105 uses lexical containment and then opens the path. Validation passes the checked path to src/cli/files.js:37–51, where statSync follows a symlink supplied as the starting target. Recursive discovery skips symlink entries, but explicit targets still follow them. src/cli/files.js:79–88 checks existence and then writes through symlinks. A dangling final symlink can pass the existence check and cause creation of its target.",
+      "fix": "Canonicalize the root and enforce containment across every path component, including newly created destinations. Use no-follow and exclusive file creation where supported. Where the served tree is concurrently writable by an untrusted party, use race-resistant filesystem operations or an OS sandbox."
+    },
+    {
+      "id": "SEC-03",
+      "severity": "P1",
+      "area": "Model credential routing and dry-run accuracy",
+      "file": "src/providers/index.js:129",
+      "finding": "Provider credentials can be sent to an overridden host. OpenAI and Anthropic SDK environment overrides can also change the actual destination while dry-run reports the official host.",
+      "evidence": "src/providers/index.js:61–64 and :129–142 choose credentials independently of the base URL, including the shared PROMPTEL_API_KEY fallback. src/providers/openai.js:48–55 and :76–85 and src/providers/anthropic.js:66–72 and :93–97 compute the preview host separately from SDK construction. With no explicit base URL, the installed SDK constructors read OPENAI_BASE_URL or ANTHROPIC_BASE_URL from the process environment. src/run.js:38–49 reports the prepared host.",
+      "fix": "Resolve the endpoint once, use it for both preview and SDK construction, and bind credentials to its trusted origin. Require credentials configured specifically for custom endpoints. Explicitly pass SDK connection settings so ambient SDK defaults cannot change them."
+    },
+    {
+      "id": "SEC-04",
+      "severity": "P1",
+      "area": "Provider selection and outbound authorization",
+      "file": "src/providers/index.js:104",
+      "finding": "A routine CLI or library run can let an untrusted prompt choose the service that receives the rendered params and uses a configured credential. MCP starts with mock, but callers can select a live model without a server-side provider policy.",
+      "evidence": "src/providers/index.js:104–117 gives constraints.model precedence over environment preferences and automatic provider selection. src/run.js:19–25 and :53 render params and send the result using that target. src/mcp/server.js:49–57 asks callers to get user approval in the tool description, while :137–140 forwards their model selection directly.",
+      "fix": "Make allowed providers and endpoints a trusted caller or server setting. Treat prompt model declarations as preferences within that policy. Keep MCP offline unless the operator explicitly enables approved live providers."
+    },
+    {
+      "id": "SEC-05",
+      "severity": "P1",
+      "area": "Cloud credentials and upload destinations",
+      "file": "src/cloud/config.js:34",
+      "finding": "An environment-supplied ASP_API_KEY is sent to any configured ASP_API_URL, including a plaintext HTTP endpoint. Publish also accepts any server-supplied upload URL for the compiled skill.",
+      "evidence": "src/cloud/config.js:34–46 binds saved file credentials to their configured URL but gives ASP_API_KEY no equivalent check. src/cloud/client.js:21–30 adds the bearer header to authenticated requests. The capability probe at :51–54 omits authentication. src/cloud/commands.js:92–104 sends the bundle to upload_url without attaching the ASP bearer header and without validating the destination or restricting redirects.",
+      "fix": "Require HTTPS and bind the ASP key to a configured API origin. Validate the upload URL against an explicit storage policy, including redirect destinations, before sending the bundle."
+    },
+    {
+      "id": "SEC-06",
+      "severity": "P1",
+      "area": "Denial of service",
+      "file": "src/lang/render.js:79",
+      "finding": "Small prompts can multiply rendering work and output through nested loops. Large files, deeply nested input, or a blocking special file can also monopolize the MCP process.",
+      "evidence": "src/lang/render.js:63–85 recursively renders and materializes every loop iteration with no work or output limit. src/lang/expr.js:33–94 and :183–205 recurse over expressions without a depth bound. src/mcp/server.js:100–105 and :173–185 synchronously read and parse files. The discovery depth filter at :178 runs after the walk and file-list allocation in src/cli/files.js:37–68.",
+      "fix": "Bound input bytes, nesting, expression nodes, directory entries, render steps, and output bytes. Reject special files and use bounded reads. Isolate MCP parsing and rendering so a request that exceeds its budget can be terminated."
+    },
+    {
+      "id": "SEC-07",
+      "severity": "P2",
+      "area": "Prototype mutation and schema validation",
+      "file": "src/lang/types.js:195",
+      "finding": "User-controlled keys can replace the prototype of individual objects. Strict output normalization can silently discard an undeclared __proto__ property before validation, and schema generation can omit a declared property with that name. I found no write to a shared prototype through JSON or YAML input.",
+      "evidence": "src/lang/types.js:154–175 builds schema properties by assigning keys into ordinary objects. At :195–205, stripNulls copies parsed output into another ordinary object, invoking its inherited __proto__ setter for object-valued input. src/run.js:77–80 validates only after this copy. Similar assignments exist in src/lang/render.js:14–30, src/source/parse-prompt.js:371–378, and src/compile/index.js:19–23. YAML mappings use the installed YAML library’s own-property handling for __proto__.",
+      "fix": "Use null-prototype dictionaries or define own data properties when copying untrusted keys. Preserve unknown keys through strict output normalization so validation can reject them. Apply a consistent reserved-name policy across declarations, parsers, and schemas."
+    },
+    {
+      "id": "SEC-08",
+      "severity": "P2",
+      "area": "Secret disclosure in diagnostics and previews",
+      "file": "src/cloud/client.js:32",
+      "finding": "Auth credentials are excluded from ordinary model dry-run headers, but URL secrets, server-reflected credentials, and sensitive prompt data can still reach stdout or stderr.",
+      "evidence": "src/cloud/client.js:32 prints the full configured URL on connection failures and :44–48 forwards server error text. src/cloud/commands.js:34–38 and :78–82 expose the API URL in dry-run, and share dry-run includes the full source bundle. src/providers/openai.js:48–65 and src/providers/anthropic.js:75–90 can print invalid raw URLs or upstream error text. src/run.js:46–49 returns the full rendered body. src/cli/commands.js:118–122 repeats inline param values in suggested commands.",
+      "fix": "Print sanitized origins, reject URL userinfo, and redact configured credentials at diagnostic boundaries. Make full request or bundle disclosure explicit and omit inline argument values from generated follow-up commands."
+    },
+    {
+      "id": "SEC-09",
+      "severity": "P2",
+      "area": "Output overwrite semantics",
+      "file": "src/cli/files.js:77",
+      "finding": "The no-overwrite policy uses a non-atomic check and accepts a marker anywhere in an existing file as evidence of generated ownership. Convert also bypasses force for an in-place conversion.",
+      "evidence": "src/cli/files.js:79–88 reads the existing file, accepts any occurrence of Generated by promptel when allowGenerated is enabled, and later opens the path for writing. CLI compile and setup and MCP compile enable that option. src/cli/commands.js:187–193 automatically grants force when the output path equals the source path. src/cli/commands.js:369–373 directly rewrites AGENTS.md when the append option is requested.",
+      "fix": "Use exclusive creation for new outputs and atomic replacement for authorized overwrites. Require force for destructive in-place conversion and use structured provenance if generated-file replacement remains automatic. Apply equivalent path and replacement checks to the setup append."
+    },
+    {
+      "id": "SEC-10",
+      "severity": "P2",
+      "area": "External process and environment inheritance",
+      "file": "src/cli/commands.js:212",
+      "finding": "Skill compilation can launch a PATH-resolved executable by default with the entire environment, including provider and cloud credentials. The explicit npx mode can execute an unpinned package.",
+      "evidence": "src/cli/index.js:193 defaults --pruf to auto. src/cli/commands.js:207–225 uses PRUF_BIN or PATH discovery and passes the full environment to spawnSync. The npx mode passes an unversioned package with automatic installation. src/cli/commands.js:442–445 also invokes pruf during doctor.",
+      "fix": "Make external linting opt-in, pass a minimal environment, and pin the package version used by npx. Apply the same trusted executable and environment policy to doctor."
+    },
+    {
+      "id": "SEC-11",
+      "severity": "P2",
+      "area": "CI log command injection",
+      "file": "src/cli/output.js:48",
+      "finding": "An untrusted filename can break the GitHub Actions annotation format because annotation properties are emitted without escaping. The bundled action uses this formatter when validating pull request files.",
+      "evidence": "src/cli/output.js:48–56 escapes line breaks and percent signs in the diagnostic body, but inserts d.file directly into the property section. Filenames can carry newlines, commas, and colons. action.yml:46–57 sends this output directly to the runner.",
+      "fix": "Escape each workflow-command property according to GitHub’s encoding rules, including percent signs, line breaks, commas, and colons. Cover filenames with these characters in formatter tests."
+    },
+    {
+      "id": "SEC-12",
+      "severity": "P2",
+      "area": "Command suggestions consumed by users or agents",
+      "file": "src/cli/legacy.js:34",
+      "finding": "Legacy migration hints interpolate caller-supplied values into suggested shell commands. A user or agent that runs the suggestion can interpret shell syntax contained in those values.",
+      "evidence": "src/cli/legacy.js:34–42 quotes file and param arguments but inserts the raw legacy conversion format and provider into the command hint. src/compile/index.js:112–113 embeds a raw input basename in a shell command inside the generated skill comment.",
+      "fix": "Validate enumerated arguments before suggesting commands, quote every interpolated shell argument, and encode filenames safely for the surrounding Markdown comment. Prefer structured argument arrays for machine consumers."
+    },
+    {
+      "id": "SEC-13",
+      "severity": "P3",
+      "area": "CLI file-argument trust boundary",
+      "file": "src/cli/params.js:21",
+      "finding": "CLI @file options grant access to paths selected by the caller. An agent that forwards untrusted option values can read a local file and expose its contents in output or model input. The prompt format itself cannot select these files.",
+      "evidence": "src/cli/params.js:21–37 resolves --params @file relative to cwd or accepts an absolute path, follows symlinks, and parses the contents as params. src/cli/commands.js:133–147 reads --mock-response @file before provider selection, even for a dry run or a non-mock provider. The mock provider returns the supplied file contents as its response.",
+      "fix": "Treat CLI file arguments as trusted inputs in integrations. Defer mock response file reads until mock mode is selected and a response is needed. Offer a restricted mode for integrations that accept caller-controlled paths."
+    },
+    {
+      "id": "SEC-14",
+      "severity": "P3",
+      "area": "Expression evaluator and library inputs",
+      "file": "src/lang/expr.js:110",
+      "finding": "File and JSON inputs cannot supply executable getters or methods. A JavaScript caller that supplies live objects can expose getters, proxy traps, custom array methods, or serialization hooks to prompt-driven access.",
+      "evidence": "src/lang/expr.js:82 rejects calls and :110–128 restricts generic property access to own keys and denies __proto__, constructor, and prototype. At :119 it still reads the property directly, and :174–179 invokes array mapping and JSON serialization. src/lang/render.js:25–29 stores accepted caller objects by reference, including values declared as any.",
+      "fix": "Document that the library’s untrusted-data boundary expects plain JSON-compatible values. For hardened integrations, decode serialized data before rendering and keep live application objects out of template params."
+    }
+  ]
+}

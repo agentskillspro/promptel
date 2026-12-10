@@ -1,0 +1,132 @@
+{
+  "persona": "agent-integration",
+  "summary": "All six example prompts validated, rendered, and ran offline with their companion params files. I exercised every advertised CLI command and checked representative JSON responses against the published envelope schema. The most consequential failures were silent stdin data loss, follow-up commands that discard inputs or steer agents toward credentials, and inconsistent success signals. I checked MCP through an in-memory client and reviewed its filesystem boundary in source. I used conflict and error paths for init and setup in the read-only workspace. No paid calls or uploads were made.",
+  "findings": [
+    {
+      "id": "AI-01",
+      "severity": "P1",
+      "area": "CLI input",
+      "file": "src/cli/params.js",
+      "finding": "The CLI silently drops piped prompt text. Both documented stdin modes are broken through the normal entry point.",
+      "evidence": "`printf 'Login is down\\n' | node bin/promptel.js render examples/support_ticket.prompt --stdin-param ticket --json` exits 0 with `data.params.ticket: \"\"` and an empty ticket in the rendered text. `printf '{\"ticket\":\"Login is down\"}\\n' | node bin/promptel.js run examples/support_ticket.prompt --params - --model mock --json` exits 2 with `PT003` and `Unexpected end of JSON input`. `readStdin` returns an empty string when `io.stdin` is absent, and `runCli` supplies no default stdin stream.",
+      "fix": "Default the CLI input stream to `process.stdin`, preserve explicit test input overrides, and cover both modes through `bin/promptel.js` with real piped data."
+    },
+    {
+      "id": "AI-02",
+      "severity": "P1",
+      "area": "CLI next actions",
+      "file": "src/cli/commands.js",
+      "finding": "The suggested mock run drops required inputs from a successful render when the caller combines documented parameter sources.",
+      "evidence": "`node bin/promptel.js render examples/support_ticket.prompt --params @examples/support_ticket.params.json --set priority=high --json` exits 0 and suggests `promptel run examples/support_ticket.prompt --set priority=high --model mock --json`. Running that command through `node bin/promptel.js` exits 1 with `PT301`, `missing required param ticket`.",
+      "fix": "Preserve the params file and every override in the suggested command. When replay requires stdin, explain how to provide it again and avoid embedding its contents in the command."
+    },
+    {
+      "id": "AI-03",
+      "severity": "P1",
+      "area": "Offline recovery",
+      "file": "src/cli/commands.js",
+      "finding": "Keyless failures bury the offline recovery command, and successful or failed mock runs steer agents toward setting credentials.",
+      "evidence": "With provider keys and model selection variables unset, `node bin/promptel.js run examples/support_ticket.prompt --params @examples/support_ticket.params.json --json` exits 3 with `PT401`. Its hint lists key setup first and its only `next` is `promptel explain PT401`. Adding `--model mock` exits 0, but `next` is prose recommending `ANTHROPIC_API_KEY` and a real model. Adding `--mock-response '{}'` exits 4 with the same recommendation. The installed skill also gives asking the user to set a key as a PT401 remedy.",
+      "fix": "Put a copyable retry with `--model mock` and the original input flags first for keyless runs. Leave `next` empty after a successful mock run unless there is a relevant command. On mock output failure, point to local schema inspection or fixture repair. Align the skill with that recovery path."
+    },
+    {
+      "id": "AI-04",
+      "severity": "P1",
+      "area": "JSON envelope",
+      "file": "src/cli/index.js",
+      "finding": "Appending `--json` to the documented GitHub validation invocation breaks machine parsing.",
+      "evidence": "`node bin/promptel.js validate examples --format github --json` exits 0 and stdout starts with `ok    examples/creative_writer.prompt`. JSON parsing fails. `node bin/promptel.js validate examples --json` returns a valid envelope. The action handler switches to GitHub format after JSON mode has already been selected.",
+      "fix": "Give explicit `--json` precedence, or reject conflicting output flags with a PT002 JSON envelope. Pin the chosen behavior in an output contract test."
+    },
+    {
+      "id": "AI-05",
+      "severity": "P1",
+      "area": "Exit codes",
+      "file": "src/cli/commands.js",
+      "finding": "Strict validation fails the process while the envelope and its follow-up commands report success.",
+      "evidence": "Piping `prompt Warn { meta { name: \"old\"; } body { text\\`x\\`; } }` into `node bin/promptel.js validate /dev/stdin --strict --json` exits 1 with `ok: true`, `errors: []`, one PT802 warning, and `next` suggesting render and compile. This contradicts the envelope schema's exit-code description and gives agents two different workflow decisions.",
+      "fix": "Represent a strict-mode failure as an error in the envelope and keep the underlying warning details available. Point the follow-up at the warning fix instead of suggesting downstream commands."
+    },
+    {
+      "id": "AI-06",
+      "severity": "P1",
+      "area": "Guide examples",
+      "file": "src/guide.md",
+      "finding": "The guide’s main `.prompt` example fails when copied verbatim, producing misleading secondary errors about undeclared params.",
+      "evidence": "Extracting the `prompt TicketTriage { ... }` block from `src/guide.md` and piping it into `node bin/promptel.js validate /dev/stdin --json` exits 1 with `PT101: expected a param name, found <` and four PT203 errors. Turning the `<-` annotations into `//` comments makes the same block validate with exit 0.",
+      "fix": "Use valid comments in the block and include its literal contents in the documentation checks. The existing shell-command checks cannot catch syntax errors in a prompt source block."
+    },
+    {
+      "id": "AI-07",
+      "severity": "P1",
+      "area": "MCP filesystem safety",
+      "file": "src/mcp/server.js",
+      "finding": "`--dir` is presented as a filesystem boundary, but the implementation checks lexical paths only. A symlink can resolve outside the configured root.",
+      "evidence": "Code review confirmed that `inside()` checks `path.resolve()` and `path.relative()` before the handlers use filesystem operations that follow symlinks. The compile handler checks `outDir` and then passes the joined destinations to `writeOutput`, which reads and writes through the filesystem without checking their resolved locations. The CLI help describes `--dir` as the directory the server may read and write.",
+      "fix": "Enforce containment on resolved read targets and write destinations, including existing parent components. Reject symlinks where containment cannot be guaranteed and use OS-level isolation if the server promises a hard boundary."
+    },
+    {
+      "id": "AI-08",
+      "severity": "P1",
+      "area": "Conversion recovery",
+      "file": "src/cli/commands.js",
+      "finding": "The canonical-check hint recommends overwriting a `.prompt` file with YAML under its original extension.",
+      "evidence": "`node bin/promptel.js convert examples/support_ticket.prompt --to yaml --check --json` exits 1 with PT110 and suggests `promptel convert examples/support_ticket.prompt --to yaml -o examples/support_ticket.prompt --force`. A non-writing conversion confirmed the resulting content is YAML. The write path warns about the extension mismatch and still proceeds.",
+      "fix": "When the requested format differs from the source format, suggest a separate destination with the correct extension and omit `--force`. Reserve in-place formatting hints for same-format checks."
+    },
+    {
+      "id": "AI-09",
+      "severity": "P2",
+      "area": "MCP schemas and diagnostics",
+      "file": "src/mcp/server.js",
+      "finding": "MCP source requirements and recovery hints make clients guess how to repair invalid calls.",
+      "evidence": "In-memory `tools/list` shows no `path` or `source` requirement for `render`, `run`, `convert`, or `compile`. `render({})` returns PT002 with the hint `Use the replacement shown in the hint, or run promptel <command> --help.` A render missing `ticket` recommends the CLI's `--set` and `--params` flags. `validate` with both `path` and `source` silently validates the inline source.",
+      "fix": "Express exactly one of `path` or `source` in the relevant tool schemas and enforce it at call time. Keep neither valid for directory-wide validation. Provide MCP-native hints such as `params.ticket` and `to: \"yaml\"`."
+    },
+    {
+      "id": "AI-10",
+      "severity": "P2",
+      "area": "MCP output state",
+      "file": "src/mcp/server.js",
+      "finding": "MCP compile can claim that it wrote a skill when lint errors prevented the write.",
+      "evidence": "In-memory `compile({source: \"prompt Demo {}\", outDir: \".\"})` returns `ok: false`, PT602, and `data.written: true`. The code skips `writeOutput` when compile diagnostics contain an error and sets `written` from `!!args.outDir`.",
+      "fix": "Derive `written` from completed writes. Distinguish preview files from written files so a client can decide whether there is an artifact to install."
+    },
+    {
+      "id": "AI-11",
+      "severity": "P2",
+      "area": "MCP prompt output",
+      "file": "src/mcp/server.js",
+      "finding": "Fetching a structured-output example as an MCP prompt loses the response format and schema.",
+      "evidence": "In-memory `prompts/get` for `ticket-triage` with `ticket: \"hello\"` and `areas: \"auth,billing\"` returns system and user text with no JSON response instructions. `node bin/promptel.js schema output examples/support_ticket.prompt --json` exposes the triage schema, and the MCP `render` tool retains the output contract in its request.",
+      "fix": "Include a compact response contract in the returned prompt messages when the source declares an output format or schema. Document which provider settings apply only to `run`."
+    },
+    {
+      "id": "AI-12",
+      "severity": "P2",
+      "area": "MCP response size",
+      "file": "src/mcp/server.js",
+      "finding": "Every MCP tool returns the same payload twice, and tool discovery declares no output schema.",
+      "evidence": "In-memory `guide({})` returns 17,129 characters in `content[0].text` and about 17,091 characters in serialized `structuredContent` before transport encoding. `tools/list` returns no `outputSchema` for any of the six tools. The server instructs agents to call the full guide before writing a prompt.",
+      "fix": "Publish the envelope as the MCP output schema and make structured content the primary client integration path. Offer a compact or topic-scoped guide lookup, and retain text compatibility where clients need it."
+    },
+    {
+      "id": "AI-13",
+      "severity": "P2",
+      "area": "Output validation diagnostics",
+      "file": "src/run.js",
+      "finding": "PT502 hides all but the first schema violation, leaving agents to infer the rest from the schema or retry.",
+      "evidence": "`node bin/promptel.js run examples/invoice_extractor.prompt.yml --params @examples/invoice_extractor.params.json --model mock --mock-response '{}' --json` exits 4 and reports `output.vendor is required (and 2 more)`. The hint only points to `data.output`, which is `{}`. The validator already computes the full list before the diagnostic selects its first entry.",
+      "fix": "Return the failing paths and messages as structured data and include a `schema output <file> --json` follow-up. If a size cap is necessary, report the omitted count explicitly."
+    },
+    {
+      "id": "AI-14",
+      "severity": "P2",
+      "area": "CLI and MCP discovery",
+      "file": "src/guide.md",
+      "finding": "The universal `--json` instruction contradicts the MCP launch syntax and leaves the accepted flag placement implicit.",
+      "evidence": "`node bin/promptel.js mcp --dir examples --json` exits 2 with a PT002 envelope saying `unknown option '--json'`. MCP startup reserves stdout for protocol messages. `node bin/promptel.js --json validate examples` also exits 2, while `node bin/promptel.js validate examples --json` succeeds. The guide, skill, README, and llms.txt tell agents to pass `--json` to every command.",
+      "fix": "Document MCP stdio as a protocol exception everywhere the universal rule appears. Show `promptel <command> --json` as the supported CLI form, or accept `--json` before and after the subcommand."
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+name: promptel
+description: Fail the pull request when a prompt file (.prompt / .prompt.yml) is invalid, and optionally check the Claude Agent Skills it compiles to.
+author: AgentSkillsPro
+branding:
+  icon: file-text
+  color: orange
+
+inputs:
+  path:
+    description: File or directory of prompt files to check.
+    default: "."
+  # The default is the promptel release this copy of the action shipped with, so
+  # pinning the action (@v0.4.0, @<sha>) also pins the CLI it runs. Release
+  # preflight fails if it differs from package.json.
+  version:
+    description: >
+      promptel version from npm. Defaults to the version released with this
+      action; "latest" for the newest on npm, or "source" to run this checkout
+      of the action.
+    default: "0.4.0"
+  compile-skills:
+    description: Also compile every prompt to a Claude Agent Skill and fail if one scores below the threshold.
+    default: "false"
+  threshold:
+    description: Minimum skill lint score (0-100) when compile-skills is true. Matches pruf's scoring.
+    default: "80"
+  strict:
+    description: Treat warnings as errors.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Install promptel
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        if [ "$VERSION" = "source" ]; then
+          npm ci --omit=dev --no-audit --no-fund --prefix "$GITHUB_ACTION_PATH"
+          echo "PROMPTEL_CMD=node $GITHUB_ACTION_PATH/bin/promptel.js" >> "$GITHUB_ENV"
+        else
+          echo "PROMPTEL_CMD=npx -y @agentskillspro/promptel@$VERSION" >> "$GITHUB_ENV"
+        fi
+
+    - name: Validate prompts
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        STRICT: ${{ inputs.strict }}
+      run: |
+        args=(validate "$INPUT_PATH")
+        if [ "$STRICT" = "true" ]; then args+=(--strict); fi
+        status=0
+        # PROMPTEL_CMD may be "npx -y <pkg>", so it is split into words on purpose.
+        # shellcheck disable=SC2086
+        $PROMPTEL_CMD "${args[@]}" --format github || status=$?
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          # shellcheck disable=SC2086
+          $PROMPTEL_CMD "${args[@]}" --json 2>/dev/null | node -e '
+            let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const e = JSON.parse(s); const sum = e.data && e.data.summary;
+              const out = ["### promptel", ""];
+              if (sum) out.push(`${sum.ok}/${sum.files} prompt files valid, ${sum.errors} errors, ${sum.warnings} warnings`, "");
+              for (const d of [...e.errors, ...e.warnings]) out.push(`- ${d.severity === "error" ? "❌" : "⚠️"} \`${d.code}\` ${d.file || ""}${d.line ? ":" + d.line : ""} ${d.message}`);
+              process.stdout.write(out.join("\n") + "\n");
+            });' >> "$GITHUB_STEP_SUMMARY" || true
+        fi
+        exit "$status"
+
+    - name: Check compiled skills
+      if: inputs.compile-skills == 'true'
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        THRESHOLD: ${{ inputs.threshold }}
+      run: |
+        out="$(mktemp -d "${RUNNER_TEMP:-/tmp}/promptel-skills-XXXXXX")"
+        status=0
+        # shellcheck disable=SC2086
+        files=$($PROMPTEL_CMD validate "$INPUT_PATH" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const f of JSON.parse(s).data.files) if(f.ok) console.log(f.file)})')
+        for f in $files; do
+          # shellcheck disable=SC2086
+          score=$($PROMPTEL_CMD compile "$f" --target skill -o "$out" --force --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const e=JSON.parse(s);console.log(e.ok&&e.data.lint?e.data.lint.score:-1)})')
+          if [ "$score" -lt "$THRESHOLD" ]; then
+            echo "::error file=$f,title=skill score::compiled skill scores $score, below $THRESHOLD (run: promptel compile $f --json)"
+            status=1
+          else
+            echo "$f: skill score $score"
+          fi
+        done
+        exit "$status"

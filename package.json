@@ -1,65 +1,85 @@
 {
-  "name": "promptel",
-  "version": "0.3.0",
-  "description": "Declarative prompt engineering framework with native Harmony Protocol support",
-  "main": "src/index.js",
-  "bin": {
-    "promptel": "./src/cli.js"
+  "name": "@agentskillspro/promptel",
+  "version": "0.4.0",
+  "description": "Write a prompt once as a typed .prompt file: validate it, run it on any model, and ship it as a Claude Agent Skill or MCP prompt.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./browser": "./src/browser.js",
+    "./package.json": "./package.json",
+    "./bin": "./bin/promptel.js"
   },
+  "bin": {
+    "promptel": "bin/promptel.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skill",
+    "index.d.ts",
+    "llms.txt",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
-    "test": "jest --coverage",
-    "test:watch": "jest --watch",
-    "test:integration": "node examples/tests/test_harmony.js && node examples/tests/test_simple_conversion.js",
-    "lint": "eslint src tests",
-    "lint:fix": "eslint src tests --fix",
-    "validate": "npm run lint && npm run test",
+    "test": "node --test --experimental-test-coverage --test-coverage-lines=85 --test-coverage-branches=75 --test-coverage-functions=85 --test-coverage-exclude='tests/**' --test-coverage-exclude='scripts/**' 'tests/**/*.test.js'",
+    "test:quick": "node --test 'tests/**/*.test.js'",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "docs": "node scripts/gen-docs.js",
+    "validate": "npm run lint && npm test",
     "prepublishOnly": "npm run validate"
   },
   "keywords": [
-    "llm",
-    "prompt-engineering",
-    "ai",
-    "openai",
-    "anthropic",
+    "agent-skills",
+    "skill-md",
+    "claude-code",
     "claude",
-    "groq",
-    "harmony-protocol",
-    "chain-of-thought",
-    "declarative",
+    "mcp",
     "prompt",
-    "gpt"
+    "prompt-template",
+    "llm",
+    "anthropic",
+    "openai",
+    "structured-output",
+    "agentskillspro"
   ],
-  "author": "Skelf Research",
+  "author": "AgentSkillsPro",
   "license": "MIT",
   "engines": {
-    "node": ">=18.0.0"
-  },
-  "files": [
-    "src/**/*",
-    "README.md",
-    "LICENSE"
-  ],
-  "dependencies": {
-    "@anthropic-ai/sdk": "^0.27.3",
-    "chevrotain": "^10.5.0",
-    "commander": "^12.1.0",
-    "dotenv": "^16.4.5",
-    "groq-sdk": "^0.7.0",
-    "harmony-protocol-js": "^0.1.0",
-    "js-yaml": "^4.1.0",
-    "openai": "^4.64.0"
-  },
-  "devDependencies": {
-    "@babel/preset-env": "^7.28.3",
-    "eslint": "^7.32.0",
-    "jest": "^27.5.1"
+    "node": ">=22.15"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/skelf-research/promptel.git"
+    "url": "git+https://github.com/agentskillspro/promptel.git"
   },
   "bugs": {
-    "url": "https://github.com/skelf-research/promptel/issues"
+    "url": "https://github.com/agentskillspro/promptel/issues"
   },
-  "homepage": "https://promptel.dev"
+  "homepage": "https://promptel.agentskillspro.com",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ajv": "^8.20.0",
+    "commander": "^15.1.0",
+    "openai": "^7.72.0",
+    "smol-toml": "^1.9.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "fast-check": "^4.11.0",
+    "globals": "^17.15.0"
+  }
 }

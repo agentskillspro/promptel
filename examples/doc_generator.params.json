@@ -1,0 +1,1 @@
+{"functionName": "slugify", "language": "python", "code": "def slugify(s):\n    return \"-\".join(s.lower().split())"}

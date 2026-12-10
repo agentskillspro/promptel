@@ -1,0 +1,58 @@
+// Flagship example: summarize a support ticket into structured triage data.
+prompt TicketTriage {
+  meta {
+    title: "Support ticket triage";
+    description: "Summarizes a customer support ticket and suggests a priority and next action.";
+    useWhen: "the user pastes a customer support ticket or email and asks for a summary, priority or triage";
+    version: "1.0.0";
+    tags: ["support", "triage"];
+  }
+
+  context {
+    role: "You are a senior support engineer. You are concise and you never invent facts that are not in the ticket.";
+  }
+
+  params {
+    /// The full text of the ticket or customer email.
+    ticket: string;
+    /// How urgent the customer says it is.
+    priority: "low" | "medium" | "high" = "medium";
+    /// Product areas your team owns, used to route the ticket.
+    areas?: string[];
+  }
+
+  body {
+    text`
+      Summarize this support ticket for the on-call engineer:
+
+      ${params.ticket}
+    `;
+    if (params.priority == "high") {
+      text`The customer marked this as high priority. Lead with anything that blocks them.`;
+    } else {
+      text`Triage it at ${params.priority} priority unless the ticket clearly says otherwise.`;
+    }
+    if (params.areas) {
+      text`Route it to one of these areas:`;
+      for (area of params.areas) {
+        text`- ${area}`;
+      }
+    }
+  }
+
+  constraints {
+    maxTokens: 1024;
+  }
+
+  output {
+    format: "json";
+    schema: {
+      /// One or two sentences.
+      summary: string,
+      priority: "low" | "medium" | "high",
+      /// The single next action for the engineer.
+      nextAction: string,
+      area?: string,
+    };
+  }
+}

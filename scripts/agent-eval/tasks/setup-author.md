@@ -1,0 +1,1 @@
+We want a reusable prompt that turns a customer support ticket into a short summary plus a suggested next action, with a priority that is low, medium or high (medium by default). Write it as a prompt file in this repo, check it, try it without calling any paid model, and also produce a Claude Agent Skill from it under `skills/`.

@@ -1,329 +1,191 @@
-# Promptel
+# promptel
 
-**Declarative prompt engineering. Write once, run anywhere.**
+**Write the prompt once. Validate it, run it on any model, ship it as a Claude skill.**
 
-[![npm version](https://img.shields.io/npm/v/promptel.svg)](https://www.npmjs.com/package/promptel)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org/)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/skelf-research/promptel/pulls)
+[![CI](https://github.com/agentskillspro/promptel/actions/workflows/ci.yml/badge.svg)](https://github.com/agentskillspro/promptel/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@agentskillspro/promptel.svg)](https://www.npmjs.com/package/@agentskillspro/promptel)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-<p align="center">
-  <a href="https://promptel.skelfresearch.com"><b>Website</b></a> •
-  <a href="https://docs.skelfresearch.com/promptel">Documentation</a> •
-  <a href="https://skelfresearch.com">Skelf Research</a>
-</p>
+Try it in any directory. No install, no account, no API key:
 
----
+```sh
+npx -y @agentskillspro/promptel init TicketSummary
+```
 
-## What is Promptel?
+![promptel validating a prompt file: one typo in a param reference, reported with its line, column and a "did you mean" fix](https://raw.githubusercontent.com/agentskillspro/promptel/main/.github/assets/validate.png)
 
-Promptel is a declarative framework for building production-grade LLM prompts. Define your prompts in a clean DSL or YAML, use built-in techniques like Chain-of-Thought, and deploy across OpenAI, Anthropic, or Groq without changing code.
+A prompt in promptel is a small typed file instead of a string in your code:
 
-```javascript
-const { executePrompt } = require('promptel');
-
-const result = await executePrompt(`
-prompt CodeReviewer {
-  params { code: string }
-
-  body {
-    text\`Review this code for bugs and security issues:
-    \${params.code}\`
+```
+prompt TicketTriage {
+  meta {
+    description: "Summarizes a support ticket and suggests a priority.";
+    useWhen: "the user pastes a support ticket and asks for triage";
   }
+  params {
+    ticket: string;
+    priority: "low" | "medium" | "high" = "medium";
+  }
+  body {
+    text`
+      Summarize this ticket at ${params.priority} priority:
 
-  technique {
-    chainOfThought {
-      step("Security") { text\`Check for vulnerabilities\` }
-      step("Logic") { text\`Identify bugs\` }
-      step("Quality") { text\`Suggest improvements\` }
-    }
+      ${params.ticket}
+    `;
+  }
+  output {
+    format: "json";
+    schema: { summary: string, nextAction: string };
   }
 }
-`, { code: userCode });
 ```
+
+From that one file you get:
+
+- **mistakes caught before anything is sent**: a misspelled `params.tiket`, a missing param, a wrong type, each with the line, column and fix;
+- **the exact text the model will see**, offline;
+- **the same prompt on Claude, GPT, Llama or a local model**, with the answer checked against your schema;
+- **a Claude Agent Skill** (`SKILL.md`) that passes pruf's checks, or an MCP prompt;
+- **a check that fails the pull request** when someone breaks a prompt.
 
 ## Install
 
-```bash
-npm install promptel
+```sh
+npm install -g @agentskillspro/promptel     # or run any command with npx -y @agentskillspro/promptel
 ```
 
-## Quick Start
+Node 22.15 or newer. Also usable as a library: `import { render, run } from '@agentskillspro/promptel'`.
 
-**1. Set your API key:**
+## What do you need?
 
-```bash
-export PROMPTEL_API_KEY=sk-your-key
+### "I keep copy-pasting the same prompt"
+
+```sh
+promptel init TicketSummary                 # creates ticket-summary.prompt
+promptel render ticket-summary.prompt --set input="Login fails since 9am"
 ```
 
-**2. Create a prompt:**
+`render` prints the system and user text exactly as a model receives them, with your params
+filled in. Nothing leaves your machine. Use `--params @params.json` for larger inputs,
+or `--stdin-param input` to pipe one in.
 
-```javascript
-// app.js
-const { executePrompt } = require('promptel');
+### "My prompt broke when someone renamed a variable"
 
-async function main() {
-  const result = await executePrompt(`
-  prompt Summarizer {
-    params { text: string }
-    body { text\`Summarize in 2 sentences: \${params.text}\` }
-    constraints { maxTokens: 100 }
-  }
-  `, { text: "Your long article here..." });
-
-  console.log(result);
-}
-
-main();
+```sh
+promptel validate .
 ```
 
-**3. Run it:**
+Every `*.prompt` and `*.prompt.yml` file is checked: syntax, types, defaults, and every
+`${params.x}` against the declared params. Problems come back together, each with a line,
+column, error code and hint (`promptel explain PT203`). Exit code 1 if anything is wrong.
 
-```bash
-node app.js
+### "Turn this prompt into a Claude skill"
+
+```sh
+promptel compile ticket-summary.prompt --target skill -o .claude/skills
 ```
 
-## Features
+You get `.claude/skills/ticket-summary/SKILL.md`, with a name and description Claude can match,
+a table of inputs, the instructions, and the output schema. promptel scores it with
+[pruf](https://pruf.agentskillspro.com)'s rules (and runs pruf too if it's installed), so you know it
+will load and fire before you ship it. `--target mcp` writes an MCP prompt instead.
 
-| Feature | Description |
-|---------|-------------|
-| **Dual Format** | Write prompts in `.prompt` DSL or YAML |
-| **Multi-Provider** | OpenAI, Anthropic, Groq with consistent API |
-| **Techniques** | Built-in Chain-of-Thought, Few-Shot, Tree-of-Thoughts |
-| **Harmony Protocol** | Native multi-channel responses (OpenAI) |
-| **Type-Safe Params** | Typed parameters with defaults and validation |
-| **CLI Included** | Execute and convert prompts from terminal |
+### "Try it on a different model"
 
-## Formats
-
-Promptel supports two equivalent formats:
-
-<table>
-<tr>
-<th>.prompt (DSL)</th>
-<th>YAML</th>
-</tr>
-<tr>
-<td>
-
-```javascript
-prompt Greeter {
-  params {
-    name: string
-    lang?: string = "en"
-  }
-  body {
-    text`Hello ${params.name}!`
-  }
-}
+```sh
+promptel run ticket-summary.prompt --set input="Login fails" --model mock
+ANTHROPIC_API_KEY=sk-... promptel run ticket-summary.prompt --set input="Login fails" --model anthropic/claude-sonnet-5-5
 ```
 
-</td>
-<td>
+`mock` answers offline for free. Real providers: `anthropic/…`, `openai/…`, `groq/…`,
+`openrouter/…`, `ollama/…`, or any OpenAI-compatible API with `--base-url`. Keys only ever come
+from environment variables. With an `output` schema the answer is parsed and checked, and exit
+code 4 tells you it didn't match. `--dry-run` shows the exact HTTP body without sending it.
+
+### "Fail the PR if a prompt is invalid"
 
 ```yaml
-name: Greeter
-params:
-  name:
-    type: string
-    required: true
-  lang:
-    type: string
-    default: "en"
-body:
-  text: "Hello ${params.name}!"
+- uses: agentskillspro/promptel@v0
+  with:
+    path: prompts
+    compile-skills: "true"   # also require every compiled skill to score 80+
 ```
 
-</td>
-</tr>
-</table>
+Errors appear as annotations on the changed lines. Without the action:
+`npx -y @agentskillspro/promptel validate prompts --format github`.
 
-Convert between them:
+### "Keep it in YAML"
 
-```bash
-promptel --convert yaml -f prompt.prompt -o prompt.yml
+```sh
+promptel convert ticket-summary.prompt --to yaml -o ticket-summary.prompt.yml
 ```
 
-## Providers
+`.prompt.yml` holds the same thing, and conversion is lossless in both directions.
+`promptel convert <file> --check` fails when a file isn't formatted canonically.
 
-Switch providers without changing prompts:
+## For AI agents
 
-```javascript
-// OpenAI (default)
-await executePrompt(prompt, params, { provider: 'openai' });
+promptel is built to be driven by Claude Code, Codex and other agents without help:
 
-// Anthropic Claude
-await executePrompt(prompt, params, { provider: 'claude' });
+- `--json` on every command prints one envelope: `{ok, data, errors[{code, message, file, line, col, hint}], warnings, next}`, even on failure;
+- exit codes mean one thing each: 0 ok, 1 invalid file or params, 2 usage, 3 provider or API, 4 output didn't match the schema;
+- `next` suggests the follow-up commands with real file names, and `promptel guide` prints the complete reference;
+- nothing is interactive, nothing is overwritten without `--force`, and `--model mock` lets an agent try a prompt without a key.
 
-// Groq
-await executePrompt(prompt, params, { provider: 'groq' });
+```sh
+promptel setup                                                 # installs promptel's own skill into .claude/skills
+claude mcp add promptel -- npx -y @agentskillspro/promptel mcp # or use it as an MCP server
 ```
 
-## Techniques
+The MCP server offers `validate`, `render`, `run`, `convert`, `compile` and `guide`, and
+lists every prompt file in the project as an MCP prompt.
 
-Built-in prompting techniques:
+## Part of AgentSkillsPro
 
-```javascript
-prompt Analyzer {
-  technique {
-    // Step-by-step reasoning
-    chainOfThought {
-      step("Understand") { text`Parse the input` }
-      step("Analyze") { text`Find patterns` }
-      step("Conclude") { text`Form conclusions` }
-    }
-  }
-}
-```
+promptel writes the skill. The other tools check, test and serve it:
 
-Available techniques:
-- `chainOfThought` - Step-by-step reasoning
-- `fewShot` - Learning from examples
-- `zeroShot` - Direct instruction
-- `treeOfThoughts` - Multiple solution paths
-- `reAct` - Reasoning + Actions
-- `selfConsistency` - Multi-sample consensus
+| Tool | Question it answers |
+| --- | --- |
+| [pruf](https://pruf.agentskillspro.com) | Does my skill fire? |
+| [serum](https://serum.agentskillspro.com) | Which model should run it? (`serum assess <battery> --cmd "promptel run p.prompt --stdin-param input --raw"`) |
+| [kungfu](https://kungfu.agentskillspro.com) | Is my skill safe to run? |
+| [skillsdbg](https://skillsdbg.agentskillspro.com) | What does my skill send to the model? |
+| [skillterm](https://skillterm.agentskillspro.com) | Can my agent use this CLI? |
 
-## Harmony Protocol
+`promptel share` gives you a link that renders a prompt for a reviewer, and `promptel publish`
+lists the compiled skill on the [AgentSkillsPro marketplace](https://www.agentskillspro.com).
+Both need an `ASP_API_KEY`; everything else works offline without an account.
 
-Multi-channel responses for advanced reasoning:
+## Migrating from 0.3
 
-```javascript
-prompt HarmonyExample {
-  harmony {
-    reasoning: "high"
-    channels: ["final", "analysis", "commentary"]
-  }
+0.4 is a rewrite. In 0.3, prompts without a Harmony section were never sent to a model, and
+hooks, most techniques and several sections were parsed and then ignored. 0.4 runs everything
+it accepts and rejects the rest with an error that says what to do:
 
-  body { text`Solve: ${params.problem}` }
-}
-```
+- `promptel -f x.prompt -p openai --params '{…}'` is now `promptel run x.prompt --provider openai --params '{…}'`;
+  running the old form prints the new command.
+- `-k/--api-key` is gone; use `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GROQ_API_KEY`.
+- `hooks`, `harmony`, `code(...)` and every technique except `chainOfThought` and `fewShot` are errors.
+- The npm package is now `@agentskillspro/promptel` (the `promptel` package forwards to it).
 
-```javascript
-const result = await executePrompt(harmonyPrompt, { problem: "..." });
+The full list is in [CHANGELOG.md](CHANGELOG.md).
 
-console.log(result.channels.final);      // Clean answer
-console.log(result.channels.analysis);   // Reasoning steps
-console.log(result.channels.commentary); // Additional context
-```
+## Docs
 
-## CLI
-
-```bash
-# Execute prompt
-promptel -f prompt.prompt -p openai -k $KEY --params '{"x":"value"}'
-
-# Convert formats
-promptel --convert yaml -f prompt.prompt
-
-# Output to file
-promptel -f prompt.yml -p claude -k $KEY -o result.json
-```
-
-## API
-
-```javascript
-const {
-  parsePrompt,      // Parse .prompt or YAML to AST
-  executePrompt,    // Execute prompt end-to-end
-  FormatConverter,  // Convert between formats
-  PromptelExecutor, // Low-level executor
-  createProvider,   // Create provider instance
-} = require('promptel');
-
-// Parse without executing
-const ast = parsePrompt(promptContent);
-
-// Execute with options
-const result = await executePrompt(content, params, {
-  provider: 'openai',
-  apiKey: process.env.OPENAI_API_KEY
-});
-
-// Convert formats programmatically
-const converter = new FormatConverter();
-const yaml = converter.promptToYaml(promptContent);
-```
-
-## Project Structure
-
-```
-promptel/
-├── src/
-│   ├── index.js          # Main exports
-│   ├── parser.js         # .prompt parser (Chevrotain)
-│   ├── yaml-parser.js    # YAML parser
-│   ├── executor.js       # Execution engine
-│   ├── provider.js       # LLM providers
-│   ├── format-converter.js
-│   └── cli.js
-├── tests/
-├── examples/
-└── documentation/        # MkDocs site
-```
+- [Getting started](https://promptel.agentskillspro.com/docs/getting-started/)
+- [The guide](https://promptel.agentskillspro.com/docs/guide/): language, commands, JSON output, error codes (also `promptel guide`)
+- [CLI reference](docs/cli.md) and [error codes](docs/errors.md)
+- [Examples](examples/): support triage, math, story outlines, function docs, invoice extraction
 
 ## Development
 
-```bash
-git clone https://github.com/skelf-research/promptel.git
-cd promptel
+```sh
 npm install
-
-# Run tests
-npm test
-
-# Run linter
+npm test            # unit, CLI, MCP, round-trip property and documented-command tests, with coverage
 npm run lint
-
-# Run integration tests
-npm run test:integration
 ```
 
-## Documentation
+See [AGENTS.md](AGENTS.md) for the layout and the rules (every error has a code, every documented
+command is executed by the tests) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Full documentation available at [promptel.dev](https://promptel.dev) or in the `documentation/` folder:
-
-- [Getting Started](documentation/docs/getting-started/installation.md)
-- [Format Guide](documentation/docs/guides/formats.md)
-- [Techniques](documentation/docs/guides/techniques.md)
-- [Providers](documentation/docs/guides/providers.md)
-- [Harmony Protocol](documentation/docs/guides/harmony.md)
-- [API Reference](documentation/docs/reference/api.md)
-- [CLI Reference](documentation/docs/reference/cli.md)
-
-## Requirements
-
-- Node.js 18+
-- API key from OpenAI, Anthropic, or Groq
-
-## Contributing
-
-Contributions welcome! Please read our contributing guidelines and submit PRs.
-
-```bash
-npm run lint      # Check code style
-npm test          # Run tests
-npm run validate  # Full validation
-```
-
-## License
-
-MIT License - see [LICENSE](LICENSE) for details.
-
----
-
-<p align="center">
-  <b>Built for developers who ship AI to production.</b>
-</p>
-
----
-
-## Part of Skelf Research
-
-`promptel` is built by **[Skelf Research](https://skelfresearch.com)** — an independent UK AI research lab publishing production-grade open-source projects.
-
-🌐 [Website](https://promptel.skelfresearch.com) · 📚 [Documentation](https://docs.skelfresearch.com/promptel) · 🔬 [All projects](https://skelfresearch.com/projects) · 🤗 [Hugging Face](https://huggingface.co/skelfresearch)
-
-**Related projects:** [blogus](https://blogus.skelfresearch.com) (package.lock for prompts), [route-switch](https://route-switch.skelfresearch.com) (self-improving LLM gateway), [perishable](https://perishable.skelfresearch.com) (hide your API keys)
-
-<sub>Released under MIT / Apache-2.0. © Skelf Research Limited.</sub>
+promptel is part of [AgentSkillsPro](https://www.agentskillspro.com). MIT licensed.

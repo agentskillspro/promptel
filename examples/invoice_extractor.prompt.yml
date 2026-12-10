@@ -1,0 +1,43 @@
+# Structured extraction: the answer is JSON checked against the schema.
+name: InvoiceExtractor
+meta:
+  title: Invoice extractor
+  description: Extracts the vendor, dates, totals and line items from the text of an invoice as JSON.
+  useWhen: the user pastes an invoice or receipt and wants its fields as structured data
+  version: 1.0.0
+  tags:
+    - extraction
+    - finance
+context:
+  role: You extract data exactly as written. If a field is missing from the invoice, leave it out rather than guessing.
+params:
+  invoice:
+    type: string
+    description: The invoice text (copied from a PDF or email).
+  currency?:
+    type: string
+    description: ISO currency code to assume when the invoice does not state one.
+body:
+  - text: |-
+      Extract the fields from this invoice:
+
+      ${params.invoice}
+  - if: params.currency
+    then:
+      - text: If no currency is stated, assume ${params.currency}.
+constraints:
+  maxTokens: 2000
+output:
+  format: json
+  schema:
+    vendor: string
+    invoiceNumber?: string
+    issueDate?:
+      $type: string
+      $description: ISO 8601 date, e.g. 2026-12-01.
+    currency?: string
+    total: number
+    lineItems:
+      - description: string
+        quantity?: number
+        amount: number

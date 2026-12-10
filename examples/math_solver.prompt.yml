@@ -1,0 +1,51 @@
+name: MathProblemSolver
+meta:
+  title: Math problem solver
+  description: Solves a math problem step by step and checks the answer.
+  useWhen: the user asks to solve, explain or check a math problem
+  version: 1.1.0
+context:
+  role: You are an expert mathematician.
+  background: You know algebra, calculus and problem-solving strategies, and you show your work.
+params:
+  problem:
+    type: string
+    description: The problem, in words or notation.
+  difficulty:
+    type: '"easy" | "medium" | "hard"'
+    default: medium
+  steps?:
+    type: integer
+    description: Roughly how many steps the solution should take.
+body:
+  - text: |-
+      Solve this ${params.difficulty} math problem:
+
+      ${params.problem}
+  - chainOfThought:
+      steps:
+        - title: Understand the problem
+          body:
+            - text: State what we are solving for and list the information given.
+        - title: Devise a plan
+          body:
+            - text: Name the concepts or formulas the solution needs.
+        - title: Carry out the plan
+          body:
+            - text: Work through the solution, showing each step.
+            - if: params.steps
+              then:
+                - text: Aim for about ${params.steps} steps.
+        - title: Check the answer
+          body:
+            - text: Verify the result a second way, or by substituting it back.
+constraints:
+  maxTokens: 2000
+output:
+  format: json
+  schema:
+    solution: string
+    steps: string[]
+    verification:
+      $type: string
+      $description: How the answer was checked.

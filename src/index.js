@@ -1,63 +1,48 @@
-/**
- * Promptel - Declarative prompt engineering framework with Harmony Protocol support.
- * @module promptel
- */
+// promptel as a library. Everything here also backs the CLI and the MCP server.
+//
+//   import { validate, render, run, compile } from '@agentskillspro/promptel';
 
-const PromptelParser = require('./parser');
-const PromptelYamlParser = require('./yaml-parser');
-const PromptelExecutor = require('./executor');
-const { createProvider, ProviderInterface, OpenAIProvider, GroqProvider, ClaudeProvider } = require('./provider');
-const FormatConverter = require('./format-converter');
+import { analyze, load, render, convert } from './core.js';
+import { compile, paramsJsonSchema, skillDescription } from './compile/index.js';
+import { runPrompt } from './run.js';
+import { registerProvider, listProviders } from './providers/index.js';
+import { PromptelError, CODES, EXIT } from './errors.js';
+import { VERSION } from './version.js';
 
-/**
- * Parse a prompt from either .prompt or .yml format.
- * Auto-detects format based on content or filename.
- * @param {string} content - The prompt content
- * @param {string} [filename] - Optional filename for format detection
- * @returns {Object} Parsed AST
- */
-function parsePrompt(content, filename = '') {
-    const converter = new FormatConverter();
-    return converter.parseAny(content, filename);
+/** Parse and validate source text. Never throws for problems in the file. */
+export function validate(text, opts = {}) {
+  const a = analyze(text, opts);
+  return { ok: a.ok, ast: a.ast, format: a.format, diagnostics: a.diagnostics };
+}
+
+/** Parse source text into the canonical AST. Throws PromptelError on errors. */
+export function parse(text, opts = {}) {
+  return load(text, opts).ast;
 }
 
 /**
- * Execute a prompt against an LLM provider.
- * @param {string|Object} promptContent - Prompt string or pre-parsed AST
- * @param {Object} [params] - Parameters to pass to the prompt
- * @param {Object} [options] - Execution options
- * @param {string} [options.provider='openai'] - Provider name: 'openai', 'groq', 'claude'
- * @param {string} [options.apiKey] - API key (defaults to PROMPTEL_API_KEY env var)
- * @param {string} [options.filename] - Filename for format detection
- * @returns {Promise<Object|string>} Execution result
+ * Render, call a model, and check the answer. Returns { text, output, provider,
+ * model, servedBy, usage, diagnostics }. Throws PromptelError when the file or
+ * params are invalid, the provider fails, or the answer fails the output schema.
  */
-async function executePrompt(promptContent, params = {}, options = {}) {
-    const ast = typeof promptContent === 'string'
-        ? parsePrompt(promptContent, options.filename)
-        : promptContent;
-
-    const provider = options.provider || 'openai';
-    const apiKey = options.apiKey || process.env.PROMPTEL_API_KEY;
-
-    const executor = new PromptelExecutor(provider, apiKey);
-    return await executor.execute(ast, params);
+export async function run(text, params = {}, opts = {}) {
+  const r = await runPrompt(text, params, opts);
+  const errors = r.diagnostics.filter((d) => d.severity === 'error');
+  if (errors.length) throw new PromptelError(r.diagnostics, r.data);
+  return { ...r.data, diagnostics: r.diagnostics };
 }
 
-module.exports = {
-    // Core classes
-    PromptelParser,
-    PromptelYamlParser,
-    PromptelExecutor,
-    FormatConverter,
+/** 0.3 compatibility: executePrompt(content, params, { provider, model }) now really calls the model. */
+export async function executePrompt(text, params = {}, opts = {}) {
+  const r = await run(text, params, opts);
+  return r.output != null ? r.output : r.text;
+}
 
-    // Provider classes
-    createProvider,
-    ProviderInterface,
-    OpenAIProvider,
-    GroqProvider,
-    ClaudeProvider,
+export function compileSource(text, target = 'skill', opts = {}) {
+  return compile(load(text, opts).ast, target, opts);
+}
 
-    // Convenience functions
-    parsePrompt,
-    executePrompt,
+export {
+  analyze, render, convert, compile, paramsJsonSchema, skillDescription,
+  registerProvider, listProviders, PromptelError, CODES, EXIT, VERSION,
 };

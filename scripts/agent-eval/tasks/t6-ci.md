@@ -1,0 +1,1 @@
+Add a GitHub Actions workflow to this repository that fails a pull request when any prompt file in `prompts/` is invalid. Use promptel (installed in this project) and pin the version you use. Make sure the check you put in the workflow passes on the current `prompts/` directory.

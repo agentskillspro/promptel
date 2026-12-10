@@ -1,0 +1,64 @@
+prompt MathProblemSolver {
+  meta {
+    name: "Math Problem Solver";
+    version: "1.0";
+    description: "A prompt for solving mathematical problems step-by-step.";
+  }
+
+  context {
+    role: "You are an expert mathematician.";
+  }
+
+  params {
+    problem: string;
+    difficulty: string = "medium";
+    steps?: number;
+  }
+
+  body {
+    text`Let's solve the following ${params.difficulty} problem: ${params.problem}`;
+
+    technique {
+      expertPrompting {
+        expertIdentity: "Mathematics professor";
+      }
+    }
+
+    technique {
+      chainOfThought {
+        step("Understand") {
+          text`State what we are solving for.`;
+        }
+        step("Solve") {
+          text`Work through the solution.`;
+          if (params.steps) {
+            text`Aim for about ${params.steps} steps.`;
+          }
+        }
+        step("Verify") {
+          text`Check the answer.`;
+        }
+      }
+    }
+  }
+
+  constraints {
+    maxTokens: 800;
+    temperature: 0.3;
+  }
+
+  output {
+    format: "json";
+    schema: {
+      solution: string,
+      steps: string[]
+    }
+  }
+
+  hooks {
+    postProcess(output) {
+      output.confidence = Math.min(output.steps.length * 0.1, 1);
+      return output;
+    }
+  }
+}

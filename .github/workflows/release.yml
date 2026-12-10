@@ -1,0 +1,49 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Preflight: tag, package.json, action.yml and the alias package agree
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(node -p "require('./package.json').version")
+          alias=$(node -p "require('./packages/promptel-alias/package.json').version")
+          action=$(grep -A6 '^  version:' action.yml | grep 'default:' | sed 's/.*"\(.*\)".*/\1/')
+          echo "tag=$tag package=$pkg alias=$alias action=$action"
+          test "$tag" = "$pkg" && test "$tag" = "$alias" && test "$tag" = "$action"
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - name: Publish @agentskillspro/promptel
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish the promptel alias
+        working-directory: packages/promptel-alias
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: GitHub release with the changelog entry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[?"v {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
+      - name: Move the v0 tag (for uses: agentskillspro/promptel@v0)
+        run: |
+          git tag -f v0
+          git push -f origin v0

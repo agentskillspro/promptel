@@ -1,0 +1,70 @@
+// Params from the command line: --params <json|@file|->, --set name=value
+// (converted using the declared type), --stdin-param name.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { diag, didYouMean, PromptelError } from '../errors.js';
+import { coerceFromString } from '../lang/types.js';
+
+export async function readStdin(io) {
+  if (typeof io.stdinText === 'string') return io.stdinText;
+  if (!io.stdin) return '';
+  const chunks = [];
+  for await (const c of io.stdin) chunks.push(typeof c === 'string' ? Buffer.from(c) : c);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+const bad = (message, hint) => new PromptelError(diag('PT003', message, hint ? { hint } : {}));
+
+export async function collectParams(ast, opts, io) {
+  let params = {};
+  if (opts.params != null) {
+    let raw = opts.params;
+    if (raw === '-') raw = await readStdin(io);
+    else if (raw.startsWith('@')) {
+      const file = path.resolve(io.cwd, raw.slice(1));
+      try {
+        raw = fs.readFileSync(file, 'utf8');
+      } catch {
+        throw bad(`cannot read params file ${raw.slice(1)}`);
+      }
+    }
+    try {
+      params = JSON.parse(raw);
+    } catch (e) {
+      throw bad(`--params is not valid JSON: ${e.message}`, `example: --params '{"name": "value"}'`);
+    }
+    if (!params || typeof params !== 'object' || Array.isArray(params)) throw bad('--params must be a JSON object');
+  }
+  const names = ast.params.map((p) => p.name);
+  for (const pair of opts.set || []) {
+    const i = pair.indexOf('=');
+    if (i <= 0) throw bad(`--set ${pair} is not name=value`, 'example: --set ticket="Login is broken"');
+    const name = pair.slice(0, i);
+    const value = pair.slice(i + 1);
+    const decl = ast.params.find((p) => p.name === name);
+    if (!decl) {
+      const guess = didYouMean(name, names);
+      throw new PromptelError(diag('PT303', `\`${name}\` is not a param of this prompt`, {
+        hint: guess ? `did you mean \`${guess}\`?` : names.length ? `params: ${names.join(', ')}` : 'this prompt takes no params',
+      }));
+    }
+    const r = coerceFromString(decl.type, value);
+    if (r.error) throw new PromptelError(diag('PT302', `--set ${name}: ${r.error}`));
+    params[name] = r.value;
+  }
+  if (opts.stdinParam) {
+    const name = opts.stdinParam;
+    const decl = ast.params.find((p) => p.name === name);
+    if (!decl) throw new PromptelError(diag('PT303', `\`${name}\` is not a param of this prompt`, { hint: names.length ? `params: ${names.join(', ')}` : undefined }));
+    const text = (await readStdin(io)).replace(/\n$/, '');
+    const r = coerceFromString(decl.type, text);
+    if (r.error) throw new PromptelError(diag('PT302', `--stdin-param ${name}: ${r.error}`));
+    params[name] = r.value;
+  }
+  return params;
+}
+
+export function collectSet(value, previous) {
+  return [...(previous || []), value];
+}

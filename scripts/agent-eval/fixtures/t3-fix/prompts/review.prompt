@@ -1,0 +1,27 @@
+prompt CodeReview {
+  meta {
+    title: "Code review";
+    description: "Reviews a diff and lists problems by severity.";
+  }
+
+  context {
+    role: "You are a careful senior engineer.";
+  }
+
+  paramz {
+    language: string;
+  }
+
+  params {
+    diff: string;
+    strictness: "lenient" | "normal" | "strict" = "normall";
+    maxFindings: integer = 10;
+  }
+
+  body {
+    text`Review this ${params.languag} change at ${params.strictness} strictness:
+
+    ${params.dif}`;
+    text`List at most ${params.maxFindings} findings, most severe first.` @
+  }
+}
