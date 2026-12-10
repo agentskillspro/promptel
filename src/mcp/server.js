@@ -21,18 +21,20 @@ import { compile, skillDescription } from '../compile/index.js';
 import { runPrompt } from '../run.js';
 import { resolveParams, renderRequest } from '../lang/render.js';
 import { coerceFromString, printType } from '../lang/types.js';
-import { slugOf } from '../ast.js';
+import { slugOf, setOwn } from '../ast.js';
 import { diag, isError, PromptelError, EXIT } from '../errors.js';
 import { envelope } from '../cli/output.js';
-import { collectPromptFiles, display, writeOutput, packageFile, assertInside } from '../cli/files.js';
+import { collectPromptFiles, display, writeOutput, packageFile, assertInside, readBounded } from '../cli/files.js';
 import { ENVELOPE_SCHEMA } from '../schemas.js';
 import { toJsonSchema } from '../lang/types.js';
 import { VERSION } from '../version.js';
 
 const SOURCE_PROPS = {
-  path: { type: 'string', description: 'Prompt file path, relative to the server directory.' },
-  source: { type: 'string', description: 'Prompt source text, instead of a path (.prompt or YAML; detected automatically).' },
+  path: { type: 'string', description: 'Prompt file path, relative to the server directory. Give exactly one of path or source.' },
+  source: { type: 'string', description: 'Prompt source text (.prompt or YAML, detected automatically), instead of path. Give exactly one of path or source.' },
 };
+
+const MAX_SCAN_FILES = 2000;
 
 export const TOOLS = [
   {
@@ -115,20 +117,37 @@ function readInput(root, args) {
   }
   if (!args.path) throw new PromptelError(diag('PT002', 'pass either `path` (a prompt file in the server directory) or `source` (the prompt text)'));
   const abs = inside(root, args.path);
-  let st;
-  try {
-    st = fs.statSync(abs);
-  } catch {
-    throw new PromptelError(diag('PT001', `no such file: ${args.path}`));
+  return { text: readBounded(abs, { label: args.path, max: MAX_SOURCE_BYTES }), file: display(abs, root) };
+}
+
+/** Check arguments against the tool's declared input schema (names, types, required, exclusivity). */
+function checkArgs(name, args) {
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool) return;
+  const props = tool.inputSchema.properties || {};
+  for (const [k, v] of Object.entries(args)) {
+    if (!Object.hasOwn(props, k)) {
+      throw new PromptelError(diag('PT002', `unknown argument \`${k}\` for ${name}`, { hint: `arguments: ${Object.keys(props).join(', ') || 'none'}` }));
+    }
+    const want = props[k].type;
+    const got = Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
+    if (want && want !== got) {
+      throw new PromptelError(diag('PT002', `argument \`${k}\` should be ${want === 'object' ? 'an object' : `a ${want}`}, got ${got}`));
+    }
+    if (props[k].enum && !props[k].enum.includes(v)) {
+      throw new PromptelError(diag('PT002', `argument \`${k}\` should be one of ${props[k].enum.join(', ')}`));
+    }
   }
-  if (!st.isFile()) throw new PromptelError(diag('PT001', `${args.path} is not a regular file`));
-  if (st.size > MAX_SOURCE_BYTES) throw new PromptelError(diag('PT008', `${args.path} is larger than 1 MB`));
-  return { text: fs.readFileSync(abs, 'utf8'), file: display(abs, root) };
+  for (const r of tool.inputSchema.required || []) {
+    if (!Object.hasOwn(args, r)) throw new PromptelError(diag('PT002', `missing argument \`${r}\` for ${name}`));
+  }
+  if (args.path != null && args.source != null) throw new PromptelError(diag('PT002', 'pass either `path` or `source`, not both'));
 }
 
 /** Execute a tool. Returns an envelope (never throws). */
 export async function callTool(name, args = {}, { root, env = process.env, allowLive = false } = {}) {
   try {
+    checkArgs(name, args);
     switch (name) {
       case 'validate': {
         if (typeof args.source === 'string') {
@@ -139,12 +158,21 @@ export async function callTool(name, args = {}, { root, env = process.env, allow
         const { files } = collectPromptFiles([target], root);
         if (!files.length) return envelope('validate', { data: { files: [] }, diagnostics: [diag('PT001', `no prompt files found in ${args.path || '.'}`)] });
         const diagnostics = [];
-        const results = files.map((abs) => {
+        const results = [];
+        for (const abs of files.slice(0, MAX_SCAN_FILES)) {
           const file = display(abs, root);
-          const a = analyze(fs.readFileSync(abs, 'utf8'), { file });
-          diagnostics.push(...a.diagnostics);
-          return { file, format: a.format, name: a.ast.name, ok: a.ok };
-        });
+          try {
+            assertInside(root, abs);
+            const a = analyze(readBounded(abs, { label: file, max: MAX_SOURCE_BYTES }), { file });
+            diagnostics.push(...a.diagnostics);
+            results.push({ file, format: a.format, name: a.ast.name, ok: a.ok });
+          } catch (e) {
+            if (!(e instanceof PromptelError)) throw e;
+            diagnostics.push(...e.diagnostics.map((d) => ({ ...d, file })));
+            results.push({ file, format: null, name: null, ok: false });
+          }
+        }
+        if (files.length > MAX_SCAN_FILES) diagnostics.push(diag('PT008', `only the first ${MAX_SCAN_FILES} of ${files.length} prompt files were checked`, { severity: 'warning' }));
         return envelope('validate', { data: { files: results }, diagnostics });
       }
       case 'render': {
@@ -198,11 +226,12 @@ export function listPromptFiles(root) {
   const { files } = collectPromptFiles([root], root);
   const seen = new Map();
   const prompts = [];
-  for (const abs of files) {
+  for (const abs of files.slice(0, MAX_SCAN_FILES)) {
     if (path.relative(root, abs).split(path.sep).length > 4) continue;
     let text;
     try {
-      text = fs.readFileSync(abs, 'utf8');
+      assertInside(root, abs);
+      text = readBounded(abs, { max: MAX_SOURCE_BYTES });
     } catch {
       continue;
     }
@@ -266,12 +295,12 @@ export function createServer({ dir, env = process.env, allowLive = false } = {})
     for (const [k, v] of Object.entries(raw)) {
       const decl = p.ast.params.find((x) => x.name === k);
       if (!decl) {
-        params[k] = v;
+        setOwn(params, k, v);
         continue;
       }
       const r = coerceFromString(decl.type, String(v));
       if (r.error) throw new Error(`argument ${k}: ${r.error}`);
-      params[k] = r.value;
+      setOwn(params, k, r.value);
     }
     const resolved = resolveParams(p.ast, params, { file: p.file });
     const err = resolved.diagnostics.find(isError);

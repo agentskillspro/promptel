@@ -55,6 +55,16 @@ test('tools: list and call, returning CLI envelopes', async () => {
   assert.equal(liveDry.structuredContent.data.host, 'api.anthropic.com', 'a dry run of a real model is allowed');
   const both = await c.callTool({ name: 'render', arguments: { source: MINIMAL, path: 'prompts/hello.prompt' } });
   assert.equal(both.structuredContent.errors[0].code, 'PT002');
+  const bothValidate = await c.callTool({ name: 'validate', arguments: { source: MINIMAL, path: 'broken.prompt' } });
+  assert.equal(bothValidate.structuredContent.errors[0].code, 'PT002', 'validate never silently picks one input');
+  const unknown = await c.callTool({ name: 'render', arguments: { path: 'prompts/hello.prompt', parms: {} } });
+  assert.match(unknown.structuredContent.errors[0].message, /unknown argument `parms`/);
+  const wrongType = await c.callTool({ name: 'render', arguments: { path: 'prompts/hello.prompt', params: 'name=x' } });
+  assert.match(wrongType.structuredContent.errors[0].message, /should be an object/);
+  const badEnum = await c.callTool({ name: 'convert', arguments: { path: 'prompts/hello.prompt', to: 'json' } });
+  assert.equal(badEnum.structuredContent.errors[0].code, 'PT002');
+  const noTo = await c.callTool({ name: 'convert', arguments: { path: 'prompts/hello.prompt' } });
+  assert.match(noTo.structuredContent.errors[0].message, /missing argument `to`/);
 
   const conv = await c.callTool({ name: 'convert', arguments: { path: 'prompts/hello.prompt', to: 'yaml' } });
   assert.match(conv.structuredContent.data.content, /^name: Hello/);
@@ -100,7 +110,16 @@ test('symlinks cannot escape the server directory', async () => {
   assert.equal(read.structuredContent.errors[0].code, 'PT006');
   const write = await c.callTool({ name: 'compile', arguments: { path: 'ticket.prompt', outDir: 'link' } });
   assert.equal(write.structuredContent.errors[0].code, 'PT006');
+  fs.mkdirSync(path.join(dir, 'out/ticket-triage'), { recursive: true });
+  fs.symlinkSync(path.join(outside, 'planted.md'), path.join(dir, 'out/ticket-triage/SKILL.md'));
+  const dangling = await c.callTool({ name: 'compile', arguments: { path: 'ticket.prompt', outDir: 'out' } });
+  assert.equal(dangling.structuredContent.errors[0].code, 'PT006', 'a dangling symlink at the destination is refused');
+  assert.equal(fs.existsSync(path.join(outside, 'planted.md')), false);
   assert.equal(fs.readdirSync(outside).length, 1, 'nothing was written outside');
+  const big = path.join(dir, 'big.prompt');
+  fs.writeFileSync(big, `prompt Big { body { text\`${'x'.repeat(1_100_000)}\`; } }`);
+  const v = await c.callTool({ name: 'validate', arguments: { path: 'big.prompt' } });
+  assert.equal(v.structuredContent.errors[0].code, 'PT008', 'validate uses the same size limit');
   const notWritten = await c.callTool({ name: 'compile', arguments: { source: 'prompt N { body { text`x`; } }', outDir: 'skills' } });
   assert.equal(notWritten.structuredContent.data.written, false, 'written is false when lint errors stop the write');
 });

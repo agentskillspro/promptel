@@ -111,6 +111,7 @@ export function parseExpr(src) {
     throw new ExprError(`unexpected \`${src.slice(t.start, t.end)}\` in expression`);
   }
 
+  if (tokens.length > 2000) throw new ExprError('the expression is too long (over 2000 tokens)');
   const node = ternary();
   if (peek().type !== 'eof') throw new ExprError(`unexpected \`${src.slice(peek().start)}\` after the expression`);
   return node;

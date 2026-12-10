@@ -31,6 +31,7 @@ export class AspClient {
           ...(auth ? { authorization: `Bearer ${this.apiKey}` } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        redirect: 'error',
       });
     } catch (e) {
       throw new PromptelError(diag('PT703', `could not reach ${this.url}: ${e.message}`, { hint: 'check your connection and ASP_API_URL' }));

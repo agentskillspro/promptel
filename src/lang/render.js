@@ -3,7 +3,7 @@
 
 import { diag, didYouMean, PromptelError } from '../errors.js';
 import { checkValue, toJsonSchema } from './types.js';
-import { parseExpr, parseTemplate, evaluate, renderTemplate } from './expr.js';
+import { parseExpr, parseTemplate, evaluate, toText } from './expr.js';
 
 /**
  * Apply defaults and check supplied params against the declared types.
@@ -49,13 +49,25 @@ function budget(ctx, chars, iterations = 0) {
   }
 }
 
+/** Render one template, charging every piece to the budget before it is appended. */
+function tpl(template, env, ctx) {
+  let out = '';
+  for (const p of parseTemplate(template).parts) {
+    const piece = p.text !== undefined ? p.text : toText(evaluate(p.node, env));
+    budget(ctx, piece.length);
+    out += piece;
+  }
+  return out;
+}
+
 export function renderRequest(ast, values, { file } = {}) {
   const env = { params: values };
+  const ctx = { file, chars: 0, iterations: 0 };
   const system = ast.context
-    .map((e) => renderTemplate(parseTemplate(e.template), env))
+    .map((e) => tpl(e.template, env, ctx))
     .filter((s) => s.trim() !== '')
     .join('\n\n');
-  const user = renderNodes(ast.body, env, { file, chars: 0, iterations: 0 }).join('\n\n');
+  const user = renderNodes(ast.body, env, ctx).join('\n\n');
   const settings = {};
   for (const [k, v] of Object.entries(ast.constraints)) {
     if (k === 'stop' ? v && v.length : v != null) settings[k] = v;
@@ -82,11 +94,8 @@ function renderNodes(nodes, env, ctx) {
 
 function renderNode(n, env, ctx) {
   switch (n.type) {
-    case 'text': {
-      const s = renderTemplate(parseTemplate(n.template), env);
-      budget(ctx, s.length);
-      return s;
-    }
+    case 'text':
+      return tpl(n.template, env, ctx);
     case 'if':
       return renderNodes(evaluate(parseExpr(n.test), env) ? n.then : n.else, env, ctx).join('\n\n');
     case 'for': {
@@ -99,9 +108,9 @@ function renderNode(n, env, ctx) {
       return list.map((item) => renderNodes(n.body, { ...env, [n.var]: item }, ctx).join('\n\n')).filter((s) => s.trim() !== '').join('\n');
     }
     case 'chainOfThought': {
-      const head = n.instruction != null ? renderTemplate(parseTemplate(n.instruction), env) : 'Work through these steps in order:';
+      const head = n.instruction != null ? tpl(n.instruction, env, ctx) : 'Work through these steps in order:';
       const steps = n.steps.map((s, i) => {
-        const title = renderTemplate(parseTemplate(s.title), env);
+        const title = tpl(s.title, env, ctx);
         const body = renderNodes(s.body, env, ctx).join('\n\n');
         return body ? `Step ${i + 1}: ${title}\n${body}` : `Step ${i + 1}: ${title}`;
       });
@@ -109,8 +118,8 @@ function renderNode(n, env, ctx) {
     }
     case 'fewShot':
       return examplesXml(n.examples.map((ex) => ({
-        input: renderTemplate(parseTemplate(ex.input), env),
-        output: renderTemplate(parseTemplate(ex.output), env),
+        input: tpl(ex.input, env, ctx),
+        output: tpl(ex.output, env, ctx),
       })));
     default:
       return '';

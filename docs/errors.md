@@ -14,6 +14,7 @@ Every diagnostic promptel reports has a code, a hint, and a link here. `promptel
 | [PT005](#pt005) | error | 2 | Output path already exists |
 | [PT007](#pt007) | error | 2 | Unknown error code |
 | [PT008](#pt008) | error | 2 | File too large |
+| [PT009](#pt009) | error | 2 | Cannot write the output |
 | [PT006](#pt006) | error | 2 | Path outside the allowed directory |
 | [PT101](#pt101) | error | 1 | Unexpected token |
 | [PT102](#pt102) | error | 1 | Unterminated string or text block |
@@ -65,7 +66,7 @@ Every diagnostic promptel reports has a code, a hint, and a link here. `promptel
 | [PT803](#pt803) | warning | 0 | Param declared but never used |
 | [PT805](#pt805) | warning | 0 | API key sent to a custom endpoint |
 | [PT305](#pt305) | error | 1 | Rendered prompt too large |
-| [PT804](#pt804) | warning | 0 | Using PROMPTEL_API_KEY |
+| [PT804](#pt804) | warning | 0 | PROMPTEL_API_KEY is not used for this provider |
 
 ## PT000
 
@@ -130,6 +131,14 @@ Fix: Codes look like PT203. `promptel explain --all` lists every code.
 Cause: Prompt files are limited to 1 MB.
 
 Fix: Split the prompt, or move large inputs into params.
+
+## PT009
+
+**Cannot write the output** (error, exit code 2)
+
+Cause: The file or directory could not be created, for example because a parent path is a file or is not writable.
+
+Fix: Choose another output path.
 
 ## PT006
 
@@ -329,7 +338,7 @@ Fix: Pass an array for that param.
 
 Cause: No --model was given, the file has no constraints.model, and no provider API key is set in the environment.
 
-Fix: Set ANTHROPIC_API_KEY, OPENAI_API_KEY or GROQ_API_KEY, or pass --model mock to run offline without a key.
+Fix: Pass --model mock to try the prompt offline now. For real answers, the user sets ANTHROPIC_API_KEY, OPENAI_API_KEY or GROQ_API_KEY.
 
 ## PT402
 
@@ -393,7 +402,7 @@ Fix: Use model "mock", or restart the server with `promptel mcp --allow-live` if
 
 Cause: The prompt declares output format "json" but the answer did not parse as JSON.
 
-Fix: The raw answer is in data.text. Tighten the instructions or use a model with structured output.
+Fix: The raw answer is printed (data.text with --json). Tighten the instructions or use a model with structured output.
 
 ## PT502
 
@@ -401,7 +410,7 @@ Fix: The raw answer is in data.text. Tighten the instructions or use a model wit
 
 Cause: The answer parsed as JSON but failed the output schema.
 
-Fix: The parsed answer is in data.output and the failing path is in the message.
+Fix: The parsed answer is printed (data.output with --json); every violation is listed in data.outputErrors with --json.
 
 ## PT503
 
@@ -541,8 +550,8 @@ Fix: Pass smaller lists, or restructure the loops.
 
 ## PT804
 
-**Using PROMPTEL_API_KEY** (warning, exit code 0)
+**PROMPTEL_API_KEY is not used for this provider** (warning, exit code 0)
 
-Cause: PROMPTEL_API_KEY is a deprecated fallback for provider keys.
+Cause: PROMPTEL_API_KEY only applies to openai-compatible endpoints, so that a prompt file cannot send it to a provider you did not choose.
 
 Fix: Set the provider variable instead, for example ANTHROPIC_API_KEY.

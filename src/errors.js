@@ -46,6 +46,9 @@ export const CODES = Object.freeze({
   PT008: { title: 'File too large', severity: E, exit: EXIT.USAGE,
     cause: 'Prompt files are limited to 1 MB.',
     fix: 'Split the prompt, or move large inputs into params.' },
+  PT009: { title: 'Cannot write the output', severity: E, exit: EXIT.USAGE,
+    cause: 'The file or directory could not be created, for example because a parent path is a file or is not writable.',
+    fix: 'Choose another output path.' },
   PT006: { title: 'Path outside the allowed directory', severity: E, exit: EXIT.USAGE,
     cause: 'The MCP server only reads and writes inside the directory it was started with (--dir).',
     fix: 'Use a path inside that directory, or restart the server with a wider --dir.' },
@@ -129,7 +132,7 @@ export const CODES = Object.freeze({
   // --- providers ---------------------------------------------------------
   PT401: { title: 'No model provider configured', severity: E, exit: EXIT.EXTERNAL,
     cause: 'No --model was given, the file has no constraints.model, and no provider API key is set in the environment.',
-    fix: 'Set ANTHROPIC_API_KEY, OPENAI_API_KEY or GROQ_API_KEY, or pass --model mock to run offline without a key.' },
+    fix: 'Pass --model mock to try the prompt offline now. For real answers, the user sets ANTHROPIC_API_KEY, OPENAI_API_KEY or GROQ_API_KEY.' },
   PT402: { title: 'Unknown provider or model string', severity: E, exit: EXIT.USAGE,
     cause: 'Model strings look like provider/model, for example anthropic/claude-sonnet-5-5. The provider part is not known.',
     fix: 'Providers: anthropic, openai, groq, openrouter, ollama, openai-compatible, mock. `promptel doctor` lists them.' },
@@ -156,10 +159,10 @@ export const CODES = Object.freeze({
   // --- output ------------------------------------------------------------
   PT501: { title: 'Model output is not JSON', severity: E, exit: EXIT.OUTPUT,
     cause: 'The prompt declares output format "json" but the answer did not parse as JSON.',
-    fix: 'The raw answer is in data.text. Tighten the instructions or use a model with structured output.' },
+    fix: 'The raw answer is printed (data.text with --json). Tighten the instructions or use a model with structured output.' },
   PT502: { title: 'Model output does not match the schema', severity: E, exit: EXIT.OUTPUT,
     cause: 'The answer parsed as JSON but failed the output schema.',
-    fix: 'The parsed answer is in data.output and the failing path is in the message.' },
+    fix: 'The parsed answer is printed (data.output with --json); every violation is listed in data.outputErrors with --json.' },
   PT503: { title: 'Output truncated at maxTokens', severity: W, exit: EXIT.OUTPUT,
     cause: 'The model stopped because it reached the token limit.',
     fix: 'Raise constraints.maxTokens. For JSON output this is an error, because truncated JSON is invalid.' },
@@ -217,8 +220,8 @@ export const CODES = Object.freeze({
   PT305: { title: 'Rendered prompt too large', severity: E, exit: EXIT.INVALID,
     cause: 'Rendering produced more than 2,000,000 characters or ran more than 100,000 loop iterations, usually because of nested loops over large lists.',
     fix: 'Pass smaller lists, or restructure the loops.' },
-  PT804: { title: 'Using PROMPTEL_API_KEY', severity: W, exit: EXIT.OK,
-    cause: 'PROMPTEL_API_KEY is a deprecated fallback for provider keys.',
+  PT804: { title: 'PROMPTEL_API_KEY is not used for this provider', severity: W, exit: EXIT.OK,
+    cause: 'PROMPTEL_API_KEY only applies to openai-compatible endpoints, so that a prompt file cannot send it to a provider you did not choose.',
     fix: 'Set the provider variable instead, for example ANTHROPIC_API_KEY.' },
 });
 

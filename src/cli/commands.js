@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { analyze, load, render as renderCore, convert as convertCore } from '../core.js';
 import { compile, TARGETS, paramsJsonSchema } from '../compile/index.js';
 import { runPrompt } from '../run.js';
-import { listProviders, keyFor } from '../providers/index.js';
+import { listProviders, keyFor, resolveTarget } from '../providers/index.js';
 import { CODES, EXIT, diag, isError, PromptelError } from '../errors.js';
 import { toJsonSchema, printType } from '../lang/types.js';
 import { kebab, slugOf, NAME_RE } from '../ast.js';
@@ -89,7 +89,7 @@ export async function cmdValidate(paths, opts, io) {
     const a = analyze(fs.readFileSync(path.resolve(io.cwd, results[0].file), 'utf8'), { file: results[0].file });
     const sets = sampleSets(a.ast);
     next.push(`promptel render ${shq(results[0].file)}${sets ? ' ' + sets : ''} --json`);
-    next.push(`promptel compile ${shq(results[0].file)} --target skill --json`);
+    next.push(`promptel compile ${shq(results[0].file)} --target skill --stdout --json`);
   }
   const lines = results.map((r) => `${r.ok ? 'ok  ' : 'FAIL'}  ${r.file}${r.errors || r.warnings ? `  (${r.errors} error${r.errors === 1 ? '' : 's'}, ${r.warnings} warning${r.warnings === 1 ? '' : 's'})` : ''}`);
   lines.push('', `${summary.ok}/${summary.files} valid, ${summary.errors} error${summary.errors === 1 ? '' : 's'}, ${summary.warnings} warning${summary.warnings === 1 ? '' : 's'}`);
@@ -362,6 +362,10 @@ export async function cmdInit(name, opts, io) {
   }
   const format = opts.format === 'yaml' || opts.format === 'yml' ? 'yaml' : 'prompt';
   const fileName = opts.output || `${kebab(promptName)}${format === 'yaml' ? '.prompt.yml' : '.prompt'}`;
+  if (opts.stdout) {
+    const content = initTemplate(promptName, format);
+    return { data: { file: null, name: promptName, format, content }, diagnostics: [], next: [], text: content };
+  }
   const abs = path.resolve(io.cwd, fileName);
   const w = writeOutput(abs, initTemplate(promptName, format), { force: opts.force, cwd: io.cwd });
   return {
@@ -459,8 +463,9 @@ export async function cmdDoctor(opts, io) {
   const prufBin = env.PRUF_BIN || findPruf(env);
   let prufVersion = null;
   if (prufBin) {
-    const r = spawnSync(prufBin, ['--version'], { encoding: 'utf8', env, timeout: 10000 });
-    prufVersion = r.status === 0 ? r.stdout.trim() : null;
+    const minimal = { PATH: env.PATH || '', HOME: env.HOME || '' };
+    const r = spawnSync(prufBin, ['--version'], { encoding: 'utf8', env: minimal, timeout: 10000 });
+    prufVersion = r.status === 0 ? r.stdout.trim().split('\n')[0].slice(0, 80) : null;
   }
   const { cloudConfig } = await import('../cloud/config.js');
   const cloud = cloudConfig(env);
@@ -468,7 +473,7 @@ export async function cmdDoctor(opts, io) {
     promptel: VERSION,
     node: process.versions.node,
     providers,
-    defaultSelection: providers.find((p) => p.name !== 'mock' && p.ready && p.keyFound)?.name || null,
+    defaultSelection: defaultSelection(env),
     pruf: { available: !!prufBin, path: prufBin, version: prufVersion },
     cloud: { url: cloud.url, signedIn: !!cloud.apiKey, keySource: cloud.keySource },
   };
@@ -482,6 +487,16 @@ export async function cmdDoctor(opts, io) {
     `AgentSkillsPro: ${cloud.url} (${cloud.apiKey ? `signed in via ${cloud.keySource}` : 'not signed in; needed only for share and publish'})`,
   ];
   return { data, diagnostics: [], text: lines.join('\n') + '\n' };
+}
+
+/** What `run` would use without --model, by the same rules (null if nothing is configured). */
+function defaultSelection(env) {
+  try {
+    const t = resolveTarget({}, null, env);
+    return `${t.provider}/${t.model}`;
+  } catch {
+    return null;
+  }
 }
 
 export { slugOf };

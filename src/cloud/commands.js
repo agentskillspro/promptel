@@ -99,7 +99,7 @@ export async function cmdPublish(file, opts, io) {
   }
   let put;
   try {
-    put = await (io.fetch || globalThis.fetch)(up.json.upload_url, { method: 'PUT', headers: { 'content-type': 'application/zstd' }, body: b.bytes });
+    put = await (io.fetch || globalThis.fetch)(up.json.upload_url, { method: 'PUT', headers: { 'content-type': 'application/zstd' }, body: b.bytes, redirect: 'error' });
   } catch (e) {
     throw new PromptelError(diag('PT703', `could not upload the bundle: ${e.message}`));
   }

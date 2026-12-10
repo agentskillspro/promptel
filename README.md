@@ -43,7 +43,7 @@ prompt TicketTriage {
 From that one file you get:
 
 - **mistakes caught before anything is sent**: a misspelled `params.tiket`, a missing param, a wrong type, each with the line, column and fix;
-- **the exact text the model will see**, offline;
+- **the exact system and user text the model will see**, offline (`run --dry-run` shows the full provider request);
 - **the same prompt on Claude, GPT, Llama or a local model**, with the answer checked against your schema;
 - **a Claude Agent Skill** (`SKILL.md`) that passes pruf's checks, or an MCP prompt;
 - **a check that fails the pull request** when someone breaks a prompt.
@@ -130,7 +130,7 @@ promptel is built to be driven by Claude Code, Codex and other agents without he
 - `--json` on every command prints one envelope: `{ok, data, errors[{code, message, file, line, col, hint}], warnings, next}`, even on failure;
 - exit codes mean one thing each: 0 ok, 1 invalid file or params, 2 usage, 3 provider or API, 4 output didn't match the schema;
 - `next` suggests the follow-up commands with real file names, and `promptel guide` prints the complete reference;
-- nothing is interactive, nothing is overwritten without `--force`, and `--model mock` lets an agent try a prompt without a key.
+- nothing is interactive, your files are never overwritten without `--force` (promptel only regenerates files it wrote itself), and `--model mock` lets an agent try a prompt without a key.
 
 ```sh
 promptel setup                                                 # installs promptel's own skill into .claude/skills

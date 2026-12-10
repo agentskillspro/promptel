@@ -1,0 +1,150 @@
+{
+  "persona": "security",
+  "summary": "The highest-priority findings are an MCP filesystem boundary bypass, credential forwarding to configurable endpoints, and resource exhaustion through rendering and validation. Source review found no direct filesystem, environment, or code-execution primitive in expressions evaluated against ordinary JSON or YAML data. The evaluator rejects calls, checks own properties for object lookups, and blocks prototype-related member names. The review used source and installed dependency code as evidence. No files were changed, no live API calls were made, and runtime exploitation was not tested.",
+  "findings": [
+    {
+      "id": "SEC-01",
+      "severity": "P1",
+      "area": "MCP filesystem isolation",
+      "file": "src/cli/files.js:80",
+      "finding": "A pre-existing dangling output symlink can let MCP compile create a file outside --dir. The symlink's target parent must already exist and be writable. A process that can modify the workspace concurrently can also race checked paths before reads or writes.",
+      "evidence": "realResolve() at lines 91–104 uses existsSync(), which returns false for dangling symlinks, then appends the unresolved path suffix to an ancestor. writeOutput() at lines 111–123 treats the destination as absent and follows the link when writing. MCP compile reaches that writer at src/mcp/server.js:175–179. MCP reads also reopen the original path after checking it at lines 117–126.",
+      "fix": "Reject symlinks in output path components, including dangling links. Pin the root and use handle-relative, no-follow file operations where available, or use OS-level confinement for workspaces that other processes can modify. Apply the same confinement to directory discovery and reads."
+    },
+    {
+      "id": "SEC-02",
+      "severity": "P1",
+      "area": "Provider credential routing",
+      "file": "src/providers/index.js:61",
+      "finding": "Provider keys are forwarded to custom base URLs without a transport or origin check. A prompt can also select a provider that receives the generic PROMPTEL_API_KEY when the caller leaves provider selection to the file.",
+      "evidence": "src/providers/index.js:103–105 gives constraints.model precedence over environment defaults. Lines 129–151 pair the resolved URL with the credential and emit warnings without blocking the request. src/providers/openai.js:76–88 and src/providers/anthropic.js:93–103 pass the pair to their SDKs. The openai-compatible provider pairs PROMPTEL_BASE_URL with PROMPTEL_API_KEY. A prompt alone selects a registered provider and cannot supply an arbitrary URL.",
+      "fix": "Bind credentials to approved HTTPS origins. Require an endpoint-specific credential for custom hosts, and let library or CLI callers constrain which providers untrusted prompts may select. Enforce the origin policy across redirects."
+    },
+    {
+      "id": "SEC-03",
+      "severity": "P1",
+      "area": "Cloud credential routing",
+      "file": "src/cloud/config.js:34",
+      "finding": "Changing ASP_API_URL redirects an existing ASP_API_KEY to the new endpoint. A configuration change can therefore forward a hosted-service credential to another HTTPS origin or to an HTTP loopback service.",
+      "evidence": "src/cloud/config.js:34–46 independently selects the URL and the environment key, while saved TOML keys are matched against their configured URL. Lines 52–57 enforce a scheme and loopback rule. src/cloud/client.js:25–33 adds the bearer key to authenticated requests, and src/cloud/commands.js:41–44 and 85–92 use it for share and publish. The capability probe is unauthenticated and its result comes from the same configured endpoint.",
+      "fix": "Scope environment credentials to an explicit origin, defaulting to the official service. Require a separately configured credential for self-hosted or loopback endpoints."
+    },
+    {
+      "id": "SEC-04",
+      "severity": "P1",
+      "area": "Render denial of service",
+      "file": "src/lang/render.js:40",
+      "finding": "The render budget leaves several expansion paths unmetered and checks ordinary text only after allocation. Repeated interpolation of a legitimate parameter can exhaust memory even with a source file below the size limit.",
+      "evidence": "src/lang/render.js:54–58 constructs the entire system context outside the budget. Lines 85–87 check a text node after rendering it, and lines 101–114 omit budget charges for generated step titles, instructions, and few-shot examples. src/lang/expr.js:183–188 and 309–310 serialize values and join template parts before the caller can reject the result.",
+      "fix": "Apply one incremental output budget to context, body, examples, separators, and expression conversion. Cap parameter string size and collection size before rendering, and stop expansion before building an oversized intermediate string."
+    },
+    {
+      "id": "SEC-05",
+      "severity": "P1",
+      "area": "Unbounded validation and discovery",
+      "file": "src/mcp/server.js:133",
+      "finding": "MCP validation and prompt discovery bypass the file size limits used by other MCP tools. An explicitly selected in-root special file can block synchronous validation, and large files or directory trees can monopolize the server or exhaust memory.",
+      "evidence": "src/mcp/server.js:106–126 checks regular-file status and size for readInput(). Inline validate at line 135, file validate at line 144, and prompt discovery at line 205 bypass it. src/cli/files.js:39–54 accepts any explicitly supplied non-directory entry, and lines 57–70 cap traversal depth alone. CLI validate also directly reads collected paths at src/cli/commands.js:53–63.",
+      "fix": "Share a bounded regular-file reader across validation, prompt discovery, and normal input. Enforce per-request limits on inline bytes, files visited, total bytes, and diagnostics. Apply limits before allocating transport messages where possible."
+    },
+    {
+      "id": "SEC-06",
+      "severity": "P2",
+      "area": "Cloud payload redirects",
+      "file": "src/cloud/commands.js:92",
+      "finding": "The cloud API can choose any HTTPS bundle upload host, and automatic redirects can move a share or bundle body beyond its validated destination. This affects prompt or skill contents even when the transport strips the bearer header on a cross-origin redirect.",
+      "evidence": "src/cloud/commands.js:92–102 checks the initial upload URL by string prefix and issues a PUT with the bundle and a content-type header. src/cloud/client.js:20–34 validates the initial API URL and leaves redirect behavior at the fetch default. A body-preserving redirect can forward a POST or PUT body. The bundle PUT itself does not attach ASP_API_KEY.",
+      "fix": "Reject automatic redirects for uploads and authenticated cloud requests. Parse upload URLs, reject URL userinfo, and constrain upload origins to documented storage endpoints or an explicit deployment allowlist."
+    },
+    {
+      "id": "SEC-07",
+      "severity": "P2",
+      "area": "Secret disclosure in output",
+      "file": "src/run.js:36",
+      "finding": "Dry-run emits rendered request content, which can contain secrets passed as params. Raw URLs and remote error messages create additional disclosure paths for URL credentials and secrets echoed by an endpoint.",
+      "evidence": "src/run.js:38–49 returns the prepared body and a key-presence flag. src/cli/commands.js:106 and 120–121 expose resolved render params and replay inline flags in suggested commands. src/providers/index.js:139–146 and src/providers/openai.js:48–54 fall back to raw malformed URLs. src/cloud/commands.js:34–38 and 78–82 print the configured URL, and src/cloud/client.js:48–52 includes remote error text. Provider diagnostics also include SDK messages at src/providers/anthropic.js:83–90 and src/providers/openai.js:58–65.",
+      "fix": "Validate and sanitize URLs before displaying them. Avoid replaying inline parameter values in suggested commands. Provide a metadata-only preview and make full request output explicit. Structure remote errors and redact known credential values before emitting diagnostics."
+    },
+    {
+      "id": "SEC-08",
+      "severity": "P2",
+      "area": "Unexpected filesystem writes",
+      "file": "src/cli/files.js:111",
+      "finding": "The overwrite guard treats any occurrence of a public marker as proof that Promptel owns the file. The writer follows links and truncates existing files in place, so a linked destination can modify another pathname. An existing special file can also block the overwrite check.",
+      "evidence": "src/cli/files.js:114–123 reads the existing destination before checking force, accepts existing.includes(GENERATED_MARK), and then performs an in-place writeFileSync(). CLI and MCP compile enable this at src/cli/commands.js:267–274 and src/mcp/server.js:175–179. CLI convert and init resolve caller-selected -o paths directly at src/cli/commands.js:200–207 and 364–366. Setup uses the same writer and separately rewrites AGENTS.md at lines 380–389.",
+      "fix": "Require explicit overwrite permission for modified existing content. Reject special files and use exclusive creation for new outputs. For authorized replacements, use a temporary file and atomic replacement inside a verified directory. Keep deliberate absolute CLI destinations available."
+    },
+    {
+      "id": "SEC-09",
+      "severity": "P2",
+      "area": "CLI parameter and fixture files",
+      "file": "src/cli/params.js:12",
+      "finding": "Explicit @file values and stdin can consume unbounded memory or block on special files. The CLI reads a mock fixture before it knows whether the selected provider or dry-run will use it.",
+      "evidence": "src/cli/params.js:12–29 buffers all stdin chunks and calls readFileSync() on the resolved parameter path. src/cli/commands.js:128–150 eagerly reads --mock-response @file before runPrompt() resolves the provider and dry-run behavior. These paths originate from CLI arguments.",
+      "fix": "Use bounded regular-file reads for @file, cap streamed stdin before concatenating it, and defer mock fixture loading until an actual mock run needs the response."
+    },
+    {
+      "id": "SEC-10",
+      "severity": "P2",
+      "area": "Parser and expression depth",
+      "file": "src/lang/expr.js:36",
+      "finding": "Existing nesting limits miss left-associated expression chains and some paths through YAML parsing. Modest-size input can trigger stack exhaustion instead of a normal source diagnostic.",
+      "evidence": "src/lang/expr.js:36–61 limits recursive descent but builds arbitrarily deep left-associated binary nodes. evaluate() and references() recurse over those nodes at lines 132–152 and 209–211. src/source/parse-yaml.js:14 invokes the YAML parser before Promptel depth checks, line 70 converts arbitrary value subtrees, and lines 339–349 recurse directly through mapping-form else-if nodes, bypassing the parseBody() depth guard at lines 285–289.",
+      "fix": "Limit expression nodes and resulting AST depth, or traverse chains iteratively. Apply depth limits to every YAML body transition and arbitrary value subtree. Report resource-limit failures through normal diagnostics."
+    },
+    {
+      "id": "SEC-11",
+      "severity": "P2",
+      "area": "Library parameter trust boundary",
+      "file": "src/lang/expr.js:119",
+      "finding": "The library accepts behavior-bearing JavaScript objects as parameters. Template evaluation can invoke caller-provided getters or proxy traps, and interpolation can run a toJSON hook. This requires a host application to supply such an object.",
+      "evidence": "src/lang/render.js:24–28 retains supplied objects after type checking, and src/lang/types.js:213–219 accepts any value for any. src/lang/expr.js:124–128 uses ordinary property reads and lines 183–188 call JSON.stringify(). Array index reads can also consult inherited slots on sparse JavaScript arrays.",
+      "fix": "Define the untrusted-render contract in terms of inert data. Isolate object normalization at the host boundary or accept serialized JSON there. Require own array indices and avoid invoking serialization hooks on objects supplied through that boundary."
+    },
+    {
+      "id": "SEC-12",
+      "severity": "P2",
+      "area": "MCP parameter prototype handling",
+      "file": "src/mcp/server.js:261",
+      "finding": "The prompts/get handler copies undeclared argument keys into an ordinary object using assignment. An own __proto__ key can be silently dropped for string values or modify that object's local prototype if an object reaches the handler. The reviewed code does not establish global prototype pollution.",
+      "evidence": "src/mcp/server.js:264–274 uses a plain object and assigns unknown keys before validation. src/lang/render.js:16–25 validates enumerated own keys and reads declared values with Object.hasOwn(). Parsed parameter declarations reserve __proto__, constructor, and prototype at src/source/parse-yaml.js:145–155. YAML mapping conversion defines colliding keys as own properties at node_modules/yaml/dist/nodes/addPairToJSMap.js:24–34.",
+      "fix": "Reject undeclared arguments before copying them and use a null-prototype dictionary or explicit own-property definitions for untrusted parameter keys."
+    },
+    {
+      "id": "SEC-13",
+      "severity": "P2",
+      "area": "Provider SDK environment inheritance",
+      "file": "src/providers/anthropic.js:93",
+      "finding": "A caller-supplied env object does not fully isolate the built-in Anthropic SDK from ambient process configuration. Process-wide custom headers can alter authentication or send additional credentials to a configured proxy beyond what Promptel's dry-run reports.",
+      "evidence": "src/run.js:17–30 uses opts.env to resolve the key, but src/providers/anthropic.js:93–97 constructs the SDK with the key and URL alone. The installed SDK reads ANTHROPIC_CUSTOM_HEADERS at node_modules/@anthropic-ai/sdk/client.mjs:182–195 and includes configured default headers when building requests at lines 1043–1061.",
+      "fix": "Use a controlled SDK transport that enforces approved destinations and outgoing authentication headers. Document which process-wide SDK settings remain active when a caller supplies env."
+    },
+    {
+      "id": "SEC-14",
+      "severity": "P2",
+      "area": "External command environment",
+      "file": "src/cli/commands.js:445",
+      "finding": "Doctor gives the selected pruf executable the full environment and includes its stdout in the command result. Provider and cloud credentials are available to binaries resolved through PRUF_BIN or PATH.",
+      "evidence": "src/cli/commands.js:459–472 passes env to spawnSync() and records stdout as the version. Compile already constructs a reduced environment at lines 239–241.",
+      "fix": "Use the compile subprocess environment policy for doctor and retain only a bounded, validated version string."
+    },
+    {
+      "id": "SEC-15",
+      "severity": "P2",
+      "area": "MCP model authorization and cost",
+      "file": "src/mcp/server.js:155",
+      "finding": "Once started with --allow-live, the MCP server lets any connected caller use available provider credentials. The instruction to ask first is advisory, and the server has no per-provider allowlist, spending limit, or request quota.",
+      "evidence": "src/mcp/server.js:52 describes asking the user first. Lines 155–162 enforce only the startup switch and forward caller-selected models to runPrompt(). src/lang/validate.js:165 allows any positive integer for maxTokens. Without --allow-live, MCP blocks non-mock sends.",
+      "fix": "Allow operators to restrict live providers and models, enforce token and request budgets, and keep approval in a trusted client or server authorization layer."
+    },
+    {
+      "id": "SEC-16",
+      "severity": "P3",
+      "area": "Path containment correctness",
+      "file": "src/cli/files.js:80",
+      "finding": "The containment check rejects legitimate in-root names beginning with two dots.",
+      "evidence": "src/cli/files.js:83–85 rejects any relative string starting with '..', including an ordinary child name with that prefix.",
+      "fix": "Reject the parent component and relative paths beginning with the parent component plus the platform separator. Keep the separate absolute-path check."
+    }
+  ]
+}

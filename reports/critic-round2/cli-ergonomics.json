@@ -1,0 +1,69 @@
+{
+  "persona": "cli-ergonomics",
+  "summary": "The example workflow completed offline. All six prompts validated, and render, mock run, conversion in both directions, skill and MCP compilation, explain, schema, and doctor worked. I ran top-level help and every listed subcommand’s help. Flag and parameter typos produced useful spelling suggestions. The most serious issue was a successful render that silently discarded the supplied ticket. No files were written and no live providers were called.",
+  "findings": [
+    {
+      "id": "CLI-01",
+      "severity": "P1",
+      "area": "Parameter input",
+      "file": "src/cli/params.js",
+      "finding": "Combining the two stdin parameter modes silently replaces a supplied value with an empty string. The guide describes the parameter input methods as combinable.",
+      "evidence": "`node bin/promptel.js render examples/support_ticket.prompt --params - --stdin-param ticket --json <<< '{\"ticket\":\"x\"}'` exited 0 with `\"ok\": true`, `\"ticket\": \"\"`, and no warnings. The rendered user message omitted the ticket.",
+      "fix": "Reject `--params -` with `--stdin-param` before reading stdin. Tell users to pair `--stdin-param` with `--params @file.json` or `--set` for the other values, and document the restriction."
+    },
+    {
+      "id": "CLI-02",
+      "severity": "P1",
+      "area": "Suggested commands",
+      "file": "src/cli/params.js",
+      "finding": "The suggested mock run drops `--params -`, so following the guide’s advice to run the command in `next` fails even when the user supplies the same stdin.",
+      "evidence": "`node bin/promptel.js render examples/support_ticket.prompt --params - --json <<< '{\"ticket\":\"x\"}'` succeeded and suggested `promptel run examples/support_ticket.prompt --model mock --json   # pipe the same input on stdin again`. The local equivalent, `node bin/promptel.js run examples/support_ticket.prompt --model mock --json <<< '{\"ticket\":\"x\"}'`, exited 1 with PT301, `missing required param \\`ticket\\``.",
+      "fix": "Preserve `--params -` when building follow-up commands and keep the reminder to pipe the JSON again."
+    },
+    {
+      "id": "CLI-03",
+      "severity": "P2",
+      "area": "Output diagnostics",
+      "file": "src/cli/commands.js",
+      "finding": "Plain-text output errors refer to JSON envelope fields the user cannot see. Schema failures also hide the remaining violations without explaining how to display them.",
+      "evidence": "`node bin/promptel.js run examples/support_ticket.prompt --set ticket=x --model mock --mock-response '{}' --raw` exited 4 and printed `output.summary is required (and 2 more)` with the hint `the parsed answer is in data.output`. Repeating the command with `--json` exposed the other missing fields, `output.priority` and `output.nextAction`, in `data.outputErrors`.",
+      "fix": "Print each violation to stderr or explicitly direct users to `--json` and `data.outputErrors`. Keep stdout suitable for piping."
+    },
+    {
+      "id": "CLI-04",
+      "severity": "P2",
+      "area": "Quiet mode",
+      "file": "src/cli/index.js",
+      "finding": "`--quiet` is advertised as “only print errors,” but a successful validation still prints every file and the summary.",
+      "evidence": "`node bin/promptel.js validate --help` lists `-q, --quiet        only print errors`. `node bin/promptel.js validate examples --quiet` printed six `ok` rows and `6/6 valid, 0 errors, 0 warnings`.",
+      "fix": "Suppress successful validation status output with `--quiet`. Define how quiet mode interacts with artifact-producing commands and JSON envelopes in the help."
+    },
+    {
+      "id": "CLI-05",
+      "severity": "P2",
+      "area": "Documentation",
+      "file": "README.md",
+      "finding": "The README promises that `render` shows exactly what the model receives. The CLI help correctly describes its output as provider-neutral, and provider-specific dry runs can show a materially different schema.",
+      "evidence": "`node bin/promptel.js render examples/support_ticket.prompt --set ticket=x` showed `area?: string`. `node bin/promptel.js run examples/support_ticket.prompt --set ticket=x --model openai/gpt-5-mini --dry-run` showed `area` in the `required` array with type `string` or `null`.",
+      "fix": "Describe `render` as the offline preview of interpolated messages and provider-neutral settings. Point to `run --dry-run --model provider/model` for the provider-specific request body."
+    },
+    {
+      "id": "CLI-06",
+      "severity": "P2",
+      "area": "Scaffolding",
+      "file": "src/cli/index.js",
+      "finding": "The recommended first command cannot preview its template on stdout, which blocks the quick start in a read-only checkout.",
+      "evidence": "`node bin/promptel.js init TicketSummary --stdout` exited 2 with `unknown option '--stdout'`. `node bin/promptel.js init --help` offers a file destination but no preview. `node bin/promptel.js compile examples/support_ticket.prompt --stdout --pruf off` successfully printed the skill without writing it.",
+      "fix": "Add `init --stdout` for both template formats and show it in the quick start."
+    },
+    {
+      "id": "CLI-07",
+      "severity": "P3",
+      "area": "File diagnostics",
+      "file": "src/cli/params.js",
+      "finding": "The missing params-file hint repeats syntax the user already got right and leaves out the reason the file could not be opened.",
+      "evidence": "`node bin/promptel.js render examples/support_ticket.prompt --params @examples/missing.json` exited 2 with `cannot read params file examples/missing.json` and the hint `Pass --params '{\"name\":\"value\"}', --params @file.json, or --set name=value.`",
+      "fix": "Distinguish a missing file from a permissions failure and suggest checking the path relative to the working directory when the file is missing."
+    }
+  ]
+}

@@ -319,6 +319,10 @@ class YamlParser {
 
   parseNode(item, base, index) {
     const path = `${base}/${index}`;
+    if (path.split('/').length > MAX_DEPTH * 2) {
+      this.report('PT107', `blocks are nested more than ${MAX_DEPTH} levels deep`, item);
+      return [];
+    }
     if (isScalar(item) && typeof item.value === 'string') {
       this.loc(path, item);
       return [{ type: 'text', template: item.value }];

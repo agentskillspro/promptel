@@ -34,7 +34,10 @@ export function cloudConfig(env = process.env) {
   const url = (env.ASP_API_URL || file.api_url || DEFAULT_API_URL).replace(/\/+$/, '');
   let apiKey = null;
   let keySource = null;
-  if (env.ASP_API_KEY) {
+  // ASP_API_KEY goes to the official API, or to a server named in ASP_API_URL
+  // alongside it; a URL that only comes from the config file does not get it.
+  const envKeyAllowed = url === DEFAULT_API_URL || !!env.ASP_API_URL;
+  if (env.ASP_API_KEY && envKeyAllowed) {
     apiKey = env.ASP_API_KEY;
     keySource = 'ASP_API_KEY';
   } else if (typeof file.api_key === 'string' && file.api_key) {

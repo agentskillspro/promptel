@@ -36,6 +36,10 @@ test('credentials: env first, then the shared config file (only for the server i
   assert.equal(cloudConfig({ ASP_CONFIG_DIR: dir, ASP_API_URL: 'https://other.example' }).apiKey, null, 'not sent to another server');
   assert.equal(cloudConfig({ ASP_CONFIG_DIR: dir, ASP_API_KEY: 'env' }).keySource, 'ASP_API_KEY');
   assert.equal(cloudConfig({ XDG_CONFIG_HOME: dir }).apiKey, 'aspk_file');
+  const other = tmpdir();
+  write(other, 'agentskillspro/config.toml', 'api_url = "https://self-hosted.example"\n');
+  assert.equal(cloudConfig({ ASP_CONFIG_DIR: other, ASP_API_KEY: 'env' }).apiKey, null, 'an env key does not follow a URL from the config file');
+  assert.equal(cloudConfig({ ASP_CONFIG_DIR: other, ASP_API_KEY: 'env', ASP_API_URL: 'https://self-hosted.example' }).apiKey, 'env');
 });
 
 test('share: dry run, upload, and errors', async () => {

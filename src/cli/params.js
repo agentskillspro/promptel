@@ -1,11 +1,13 @@
 // Params from the command line: --params <json|@file|->, --set name=value
 // (converted using the declared type), --stdin-param name.
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { diag, didYouMean, PromptelError } from '../errors.js';
 import { coerceFromString } from '../lang/types.js';
 import { shq } from './output.js';
+import { readBounded } from './files.js';
+
+const MAX_STDIN_BYTES = 8 * 1024 * 1024;
 
 const bad = (message, hint) => new PromptelError(diag('PT003', message, hint ? { hint } : {}));
 
@@ -14,11 +16,20 @@ export async function readStdin(io) {
   if (!io.stdin) return '';
   if (io.stdin.isTTY) throw bad('nothing is piped on stdin', 'pipe the input in, e.g. cat input.txt | promptel ...');
   const chunks = [];
-  for await (const c of io.stdin) chunks.push(typeof c === 'string' ? Buffer.from(c) : c);
+  let size = 0;
+  for await (const c of io.stdin) {
+    const b = typeof c === 'string' ? Buffer.from(c) : c;
+    size += b.length;
+    if (size > MAX_STDIN_BYTES) throw new PromptelError(diag('PT008', `stdin is larger than ${MAX_STDIN_BYTES} bytes`));
+    chunks.push(b);
+  }
   return Buffer.concat(chunks).toString('utf8');
 }
 
 export async function collectParams(ast, opts, io) {
+  if (opts.params === '-' && opts.stdinParam) {
+    throw bad('--params - and --stdin-param both read stdin; use only one', 'pair --stdin-param with --params @file.json or --set for the other values');
+  }
   let params = {};
   if (opts.params != null) {
     let raw = opts.params;
@@ -26,8 +37,9 @@ export async function collectParams(ast, opts, io) {
     else if (raw.startsWith('@')) {
       const file = path.resolve(io.cwd, raw.slice(1));
       try {
-        raw = fs.readFileSync(file, 'utf8');
-      } catch {
+        raw = readBounded(file, { label: raw.slice(1), max: MAX_STDIN_BYTES });
+      } catch (e) {
+        if (e instanceof PromptelError && e.code === 'PT008') throw e;
         throw bad(`cannot read params file ${raw.slice(1)}`);
       }
     }
@@ -73,7 +85,7 @@ export async function collectParams(ast, opts, io) {
 /** The param flags a user passed, re-quoted, for suggested follow-up commands. */
 export function paramFlags(opts) {
   const out = [];
-  if (opts.params != null && opts.params !== '-') out.push(`--params ${shq(opts.params)}`);
+  if (opts.params != null) out.push(`--params ${shq(opts.params)}`);
   for (const s of opts.set || []) out.push(`--set ${shq(s)}`);
   if (opts.stdinParam) out.push(`--stdin-param ${shq(opts.stdinParam)}`);
   return out.join(' ');

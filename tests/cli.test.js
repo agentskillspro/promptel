@@ -104,6 +104,7 @@ test('validate: files, directories, exit codes, github format, strict', async ()
   assert.match((await cli(['validate', 'good.prompt'], { cwd: dir })).stdout, /1\/1 valid/);
   const quiet = await cli(['validate', 'warn.prompt.yml', '-q'], { cwd: dir });
   assert.equal(quiet.stderr, '');
+  assert.equal(quiet.stdout, '', '--quiet prints nothing on success');
 });
 
 test('render: params from --set, --params, @file, stdin, --stdin-param', async () => {
@@ -116,6 +117,12 @@ test('render: params from --set, --params, @file, stdin, --stdin-param', async (
   assert.equal(r.next[0], 'promptel run p.prompt --set a=hi --set n=3 --set tags=x,y --model mock --json');
   const mixed = envelopeOk(await cli(['render', 'p.prompt', '--params', '@params.json', '--set', 'n=2', '--json'], { cwd: dir }));
   assert.equal(mixed.next[0], 'promptel run p.prompt --params @params.json --set n=2 --model mock --json', 'every param source is kept');
+  const pipedJson = envelopeOk(await cli(['render', 'p.prompt', '--params', '-', '--json'], { cwd: dir, stdin: '{"a":"j"}' }));
+  assert.equal(pipedJson.next[0], 'promptel run p.prompt --params - --model mock --json   # pipe the same input on stdin again', '--params - is kept');
+  const replay = await cli(['run', 'p.prompt', '--params', '-', '--model', 'mock', '--json'], { cwd: dir, stdin: '{"a":"j"}' });
+  assert.equal(replay.code, 0, 'the suggested command works when stdin is piped again');
+  const both = await cli(['render', 'p.prompt', '--params', '-', '--stdin-param', 'a', '--json'], { cwd: dir, stdin: 'x' });
+  assert.equal(both.json.errors[0].code, 'PT003', 'two stdin readers are rejected, not silently emptied');
   const piped = envelopeOk(await cli(['render', 'p.prompt', '--stdin-param', 'a', '--json'], { cwd: dir, stdin: 'x' }));
   assert.match(piped.next[0], /--stdin-param a --model mock --json {3}# pipe the same input on stdin again$/);
   const notFile = await cli(['render', 'p.prompt', '--params', 'params.json', '--json'], { cwd: dir });
@@ -270,6 +277,11 @@ test('init, setup, guide, explain, schema, doctor', async () => {
   assert.equal((await cli(['validate', 'other.prompt.yml'], { cwd: dir })).code, 0);
   assert.equal((await cli(['init', 'bad-name', '--json'], { cwd: dir })).json.errors[0].code, 'PT109');
   assert.equal(envelopeOk(await cli(['init', '--json'], { cwd: dir })).data.file, 'my-prompt.prompt');
+  const preview = await cli(['init', 'Preview', '--stdout'], { cwd: dir });
+  assert.match(preview.stdout, /^prompt Preview \{/);
+  assert.equal(fs.existsSync(path.join(dir, 'preview.prompt')), false, '--stdout writes nothing');
+  write(dir, 'afile', 'x');
+  assert.equal((await cli(['setup', '--dir', 'afile', '--json'], { cwd: dir })).json.errors[0].code, 'PT009', 'a bad output path is a usage error, not an internal one');
 
   const s = envelopeOk(await cli(['setup', '--agents-md', '--json'], { cwd: dir }));
   assert.equal(s.data.files[0].path, '.claude/skills/promptel/SKILL.md');
@@ -289,7 +301,7 @@ test('init, setup, guide, explain, schema, doctor', async () => {
   const e = envelopeOk(await cli(['explain', 'pt203', '--json']));
   assert.equal(e.data.code, 'PT203');
   assert.equal(e.data.exit, 1);
-  assert.match((await cli(['explain', 'PT401'])).stdout, /Fix: {3}Set ANTHROPIC_API_KEY/);
+  assert.match((await cli(['explain', 'PT401'])).stdout, /Fix: {3}Pass --model mock/);
   assert.ok(envelopeOk(await cli(['explain', '--all', '--json'])).data.codes.length > 50);
   assert.match((await cli(['explain'])).stdout, /PT000/);
   assert.equal((await cli(['explain', 'PT999', '--json'])).json.errors[0].code, 'PT007');
@@ -307,7 +319,7 @@ test('init, setup, guide, explain, schema, doctor', async () => {
   const d = envelopeOk(await cli(['doctor', '--json'], { env: { ANTHROPIC_API_KEY: 'k', ASP_CONFIG_DIR: tmpdir() } }));
   assert.equal(d.data.providers.find((p) => p.name === 'anthropic').ready, true);
   assert.equal(d.data.providers.find((p) => p.name === 'openai').ready, false);
-  assert.equal(d.data.defaultSelection, 'anthropic');
+  assert.equal(d.data.defaultSelection, 'anthropic/claude-opus-5-5', 'the same choice run would make');
   assert.equal(d.data.cloud.signedIn, false);
   assert.match((await cli(['doctor'], { env: { ASP_CONFIG_DIR: tmpdir() } })).stdout, /providers:\n {2}no key/);
 });

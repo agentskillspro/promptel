@@ -87,3 +87,20 @@ test('the AgentSkillsPro API must be https', async () => {
   const pub = await cli(['publish', file, '--json'], { env: { ...env, ASP_API_URL: 'https://api.example.com' }, fetch: httpUpload });
   assert.match(pub.json.errors[0].message, /not https/);
 });
+
+test('budgets cover every expansion path and long expression chains', () => {
+  const big = 'x'.repeat(300_000);
+  const ctxHeavy = `prompt P { context { ${Array.from({ length: 8 }, (_, i) => `c${i}: "\${params.s}";`).join(' ')} } params { s: string; } body { text\`ok\`; } }`;
+  assert.throws(() => render(ctxHeavy, { s: big }), /PT305/, 'context counts');
+  const titles = 'prompt P { params { s: string; } body { technique { chainOfThought { ' + Array.from({ length: 8 }, () => 'step("${params.s}") { }').join(' ') + ' } } } }';
+  assert.throws(() => render(titles, { s: big }), /PT305/, 'step titles count');
+  assert.throws(() => parseExpr(Array.from({ length: 3000 }, () => '1').join(' + ')), ExprError);
+  let yml = 'name: P\nbody:\n  - if: "true"\n    then: []\n    else:\n';
+  let indent = '      ';
+  for (let i = 0; i < 40; i++) {
+    yml += `${indent}if: "true"\n${indent}then: []\n${indent}else:\n`;
+    indent += '  ';
+  }
+  yml += `${indent}text: x\n`;
+  assert.ok(codes(yml).includes('PT107'));
+});

@@ -56,8 +56,15 @@ test('target resolution order and errors', () => {
   assert.equal(err(() => resolveTarget({ provider: 'nope' }, null, env)), 'PT402');
   assert.equal(err(() => resolveTarget({}, { constraints: {} }, { PROMPTEL_PROVIDER: 'nope' })), 'PT402');
   assert.equal(err(() => resolveTarget({ provider: 'openai-compatible' }, null, {})), 'PT402');
-  const viaFallback = resolveTarget({ provider: 'openai' }, null, { PROMPTEL_API_KEY: 'p' });
-  assert.equal(viaFallback.warnings[0].code, 'PT804');
+  assert.equal(err(() => resolveTarget({ provider: 'openai' }, null, { PROMPTEL_API_KEY: 'p' })), 'PT401', 'PROMPTEL_API_KEY never goes to a named provider');
+  const dry = resolveTarget({ provider: 'openai', dryRun: true }, null, { PROMPTEL_API_KEY: 'p' });
+  assert.equal(dry.warnings[0].code, 'PT804');
+  assert.equal(dry.apiKey, null);
+  const compat = resolveTarget({ provider: 'openai-compatible', baseUrl: 'https://llm.example/v1' }, null, { PROMPTEL_API_KEY: 'p' });
+  assert.equal(compat.apiKey, 'p');
+  assert.equal(err(() => resolveTarget({ provider: 'openai-compatible', baseUrl: 'http://llm.example/v1' }, null, { PROMPTEL_API_KEY: 'p' })), 'PT402', 'plain http only for localhost');
+  assert.equal(resolveTarget({ provider: 'ollama', baseUrl: 'http://localhost:11434/v1' }, null, {}).provider, 'ollama');
+  assert.equal(err(() => resolveTarget({ model: 'openai/gpt-x', allowedProviders: ['mock'] }, null, env)), 'PT402');
 });
 
 test('anthropic: no sampling params on current models, effort and structured output via output_config', () => {

@@ -20,7 +20,7 @@ export async function runPrompt(text, params = {}, opts = {}) {
   const p = resolveParams(a.ast, params, { file: opts.file });
   if (p.diagnostics.some(isError)) throw new PromptelError(p.diagnostics);
   const request = renderRequest(a.ast, p.values, { file: opts.file });
-  const target = resolveTarget({ model: opts.model, provider: opts.provider, baseUrl: opts.baseUrl, dryRun: !!opts.dryRun }, a.ast, env);
+  const target = resolveTarget({ model: opts.model, provider: opts.provider, baseUrl: opts.baseUrl, dryRun: !!opts.dryRun, allowedProviders: opts.allowedProviders }, a.ast, env);
   const impl = target.def.create({
     apiKey: target.apiKey,
     baseURL: target.baseURL,
@@ -71,7 +71,7 @@ export async function runPrompt(text, params = {}, opts = {}) {
     try {
       parsed = JSON.parse(unfence(res.text));
     } catch {
-      diagnostics.push(diag('PT501', 'the answer is not valid JSON', { hint: 'the raw answer is in data.text' }));
+      diagnostics.push(diag('PT501', 'the answer is not valid JSON'));
       return { data, diagnostics };
     }
     if (schemaType) {
@@ -81,9 +81,7 @@ export async function runPrompt(text, params = {}, opts = {}) {
       if (errs.length) {
         data.outputErrors = errs.slice(0, 50);
         if (errs.length > 50) data.outputErrorsOmitted = errs.length - 50;
-        diagnostics.push(diag('PT502', `the answer does not match the output schema: ${errs[0].message}${errs.length > 1 ? ` (and ${errs.length - 1} more)` : ''}`, {
-          hint: 'the parsed answer is in data.output',
-        }));
+        diagnostics.push(diag('PT502', `the answer does not match the output schema: ${errs.map((e) => e.message).slice(0, 3).join('; ')}${errs.length > 3 ? ` (and ${errs.length - 3} more)` : ''}`));
       }
     } else data.output = parsed;
   }

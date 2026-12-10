@@ -66,7 +66,7 @@ export async function runCli(argv, io = {}) {
       if (result.raw && result.data) {
         const d = result.data;
         stdout.write(d.output != null ? JSON.stringify(d.output) + '\n' : d.text != null ? d.text : '');
-      } else if (result.text) stdout.write(result.text);
+      } else if (result.text && !(ctx.quiet && command === 'validate' && !diags.some(isError))) stdout.write(result.text);
       if (format !== 'github' && !ctx.quiet) {
         for (const d of diags) stderr.write(formatDiagnostic(d, c) + '\n');
       } else if (ctx.quiet) {
@@ -206,6 +206,7 @@ export async function runCli(argv, io = {}) {
     .description('create a new prompt file from a template (never overwrites without --force)')
     .addOption(new Option('--format <format>', 'file format').choices(['prompt', 'yaml']).default('prompt'))
     .option('-o, --output <path>', 'file to create (default: <kebab-name>.prompt)')
+    .option('--stdout', 'print the template instead of writing a file')
     .option('--force', 'overwrite an existing file')
     .addHelpText('after', examples('promptel init TicketSummary', 'promptel init InvoiceExtractor --format yaml'))
     .action(action('init', (name, opts, io) => C.cmdInit(name, opts, io)));

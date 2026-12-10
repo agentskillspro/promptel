@@ -58,10 +58,21 @@ export function parseModelString(s) {
   return { provider: inferProvider(str), model: str };
 }
 
+// PROMPTEL_API_KEY is only for openai-compatible endpoints: a prompt file can
+// name its provider, so a generic key must never follow it to arbitrary APIs.
 export function keyFor(def, env) {
   for (const k of def.keyEnvs) if (env[k]) return { key: env[k], from: k };
-  if (env.PROMPTEL_API_KEY && def.needsKey) return { key: env.PROMPTEL_API_KEY, from: 'PROMPTEL_API_KEY' };
   return { key: null, from: null };
+}
+
+function safeBaseUrl(u) {
+  try {
+    const x = new URL(u);
+    if (x.username || x.password) return false;
+    return x.protocol === 'https:' || (x.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(x.hostname));
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -69,7 +80,8 @@ export function keyFor(def, env) {
  * Order: --model / --provider, then constraints.model in the file, then
  * PROMPTEL_MODEL, then PROMPTEL_PROVIDER, then the first provider with a key.
  */
-export function resolveTarget({ model, provider, baseUrl, dryRun = false } = {}, ast, env = process.env) {
+export function resolveTarget(opts = {}, ast, env = process.env) {
+  const { model, provider, baseUrl, dryRun = false } = opts;
   const warnings = [];
   let chosen = null;
   let modelName = null;
@@ -121,16 +133,25 @@ export function resolveTarget({ model, provider, baseUrl, dryRun = false } = {},
 
   if (!chosen) {
     throw new PromptelError(diag('PT401', 'no model provider is configured', {
-      hint: 'set ANTHROPIC_API_KEY, OPENAI_API_KEY or GROQ_API_KEY, or pass --model mock to run offline without a key',
+      hint: 'pass --model mock to try it offline now; for real answers the user sets ANTHROPIC_API_KEY, OPENAI_API_KEY or GROQ_API_KEY',
     }));
   }
   const def = getProvider(chosen);
+  if (opts.allowedProviders && !opts.allowedProviders.includes(def.name)) {
+    throw new PromptelError(diag('PT402', `provider ${def.name} is not allowed here`, { hint: `allowed: ${opts.allowedProviders.join(', ')}` }));
+  }
   if (!modelName) modelName = def.defaultModel;
   const baseURL = baseUrl || (def.name === 'openai-compatible' ? env.PROMPTEL_BASE_URL : null) || def.baseURL || null;
+  if (baseURL && !safeBaseUrl(baseURL)) {
+    throw new PromptelError(diag('PT402', `base URL ${String(baseURL).replace(/\/\/[^@/]*@/, '//')} must use https (http is only allowed for localhost) and carry no credentials`));
+  }
   const { key, from } = keyFor(def, env);
+  if (!key && env.PROMPTEL_API_KEY && def.needsKey && def.name !== 'openai-compatible') {
+    warnings.push(diag('PT804', `PROMPTEL_API_KEY is not used for ${def.name}`, { hint: `set ${def.keyEnvs[0]}; PROMPTEL_API_KEY only applies to openai-compatible endpoints` }));
+  }
   if (def.needsKey && !key && !dryRun) {
     throw new PromptelError(diag('PT401', `no API key for ${def.name}`, {
-      hint: `set ${def.keyEnvs.join(' or ') || 'PROMPTEL_API_KEY'}, or pass --model mock to run offline`,
+      hint: `pass --model mock to try it offline now; for ${def.name} the user sets ${def.keyEnvs.join(' or ') || 'PROMPTEL_API_KEY'}`,
     }));
   }
   if (def.name === 'openai-compatible' && !baseURL) {
@@ -145,8 +166,6 @@ export function resolveTarget({ model, provider, baseUrl, dryRun = false } = {},
     }
     warnings.push(diag('PT805', `${from} is being sent to ${host}`, { hint: 'only use --base-url with hosts you trust with this key' }));
   }
-  if (from === 'PROMPTEL_API_KEY') {
-    warnings.push(diag('PT804', `using PROMPTEL_API_KEY for ${def.name}`, { hint: `set ${def.keyEnvs[0]} instead` }));
-  }
+
   return { provider: def.name, model: modelName, def, apiKey: key, keyEnv: from, keyFound: !def.needsKey || !!key, baseURL, source, warnings };
 }

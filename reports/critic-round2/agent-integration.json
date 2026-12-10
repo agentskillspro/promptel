@@ -1,0 +1,87 @@
+{
+  "persona": "agent-integration",
+  "summary": "All six example files validated, rendered with their sample params, and ran offline with `--model mock`. All 47 sampled CLI envelopes matched the schema from `node bin/promptel.js schema envelope`, and their `ok` values agreed with the process exit status. I checked every CLI subcommand through a read-only path or an expected failure, and exercised MCP over in-memory and stdio transports. Successful file writes and live API calls were outside the verification scope. The biggest gaps are a broken stdin retry, MCP schemas that admit ambiguous input, and recovery hints that assume the wrong interface.",
+  "findings": [
+    {
+      "id": "AI-01",
+      "severity": "P1",
+      "area": "CLI recovery",
+      "file": "src/cli/params.js",
+      "finding": "`next` drops `--params -` when it tells an agent to replay JSON from stdin. This breaks the documented render-to-run workflow and the no-key fallback.",
+      "evidence": "Piping `{\"ticket\":\"demo\"}` to `node bin/promptel.js render examples/support_ticket.prompt --params - --json` succeeds. Piping it to `run` with the same flags and no key exits 3 with `PT401`. Both suggest `promptel run examples/support_ticket.prompt --model mock --json   # pipe the same input on stdin again`. Replaying that command exits 1 with `PT301` because the retry never reads stdin.",
+      "fix": "Preserve `--params -` in `paramFlags`. Test both generated commands by replaying the original stdin and checking for exit 0."
+    },
+    {
+      "id": "AI-02",
+      "severity": "P1",
+      "area": "MCP input contracts",
+      "file": "src/mcp/server.js",
+      "finding": "The advertised tool schemas omit the `path` or `source` requirement, and the server does not enforce the constraints it does advertise. An ambiguous validation request can report success for a different prompt than the client intended to check.",
+      "evidence": "With the MCP server rooted at `examples`, `tools/list` advertises neither input as required for `render`, but `render({})` returns `PT002`. `validate({path:\"support_ticket.prompt\",source:\"prompt X {}\"})` returns success for the inline prompt without checking the file. `render({path:123})` returns `PT000`, and a valid render request with an extra `typo` field succeeds despite `additionalProperties: false`.",
+      "fix": "Encode mutually exclusive input forms in the tool schemas, retaining the no-argument directory scan for `validate`. Enforce those schemas before dispatch and return an actionable `PT002` naming the invalid field."
+    },
+    {
+      "id": "AI-03",
+      "severity": "P2",
+      "area": "Offline onboarding",
+      "file": "skill/promptel/SKILL.md, src/guide.md, src/providers/index.js, src/errors.js",
+      "finding": "The no-key response offers a working mock retry, but the hint and explanation lead with credential setup. The skill also gives a live run command directly after the offline example and offers asking the user to set a key as a routine fix.",
+      "evidence": "With provider variables cleared, `node bin/promptel.js run examples/support_ticket.prompt --params @examples/support_ticket.params.json --json` exits 3 with `PT401`. The hint opens with `set ANTHROPIC_API_KEY, OPENAI_API_KEY or GROQ_API_KEY`. The first `next` command adds `--model mock` and succeeds. `node bin/promptel.js explain PT401 --json` also puts credential setup first.",
+      "fix": "Put the mock remedy first in the runtime hint, `explain`, and the skill and guide error tables. Place live setup and examples under a separate workflow for an explicitly requested real-model run."
+    },
+    {
+      "id": "AI-04",
+      "severity": "P2",
+      "area": "MCP recovery and discovery",
+      "file": "src/mcp/server.js",
+      "finding": "MCP parameter errors send tool-only clients to CLI flags, and the server lacks a way to retrieve the parameter schema for an arbitrary path or inline source.",
+      "evidence": "MCP `render({path:\"support_ticket.prompt\"})` returns `PT301` with `pass it with --set ticket=... or --params '{\"ticket\": ...}'` and `next: []`. `tools/list` exposes no `schema` tool. The CLI equivalent, `node bin/promptel.js schema params examples/support_ticket.prompt --json`, provides the required `ticket` field, the `priority` enum and default, and the type of `areas`.",
+      "fix": "Phrase tool diagnostics in terms of MCP arguments, such as `params.ticket`. Expose parameter and output schema inspection for both paths and inline source."
+    },
+    {
+      "id": "AI-05",
+      "severity": "P2",
+      "area": "Exit codes and usage diagnostics",
+      "file": "src/guide.md, src/cli/commands.js, src/errors.js",
+      "finding": "The guide's exit-code ranges misclassify real failures, and a normal setup path mistake is reported as an internal bug.",
+      "evidence": "`node bin/promptel.js run examples/support_ticket.prompt --set ticket=demo --model nonexistent/test --json` exits 2 with `PT402`. `explain PT402 --json` also reports `data.exit: 2`, while the guide assigns exit 3 to PT4xx. `node bin/promptel.js setup --dir examples/support_ticket.prompt --json` exits 1 with `PT000` and `ENOTDIR`. Its hint tells the caller to rerun with `--json`, which it already supplied.",
+      "fix": "Document exceptions to the range table and direct callers to the per-code exit mapping. Classify invalid output directories as usage errors and tell the caller to supply a directory."
+    },
+    {
+      "id": "AI-06",
+      "severity": "P2",
+      "area": "Suggested actions and side effects",
+      "file": "src/cli/commands.js, src/cli/files.js, README.md",
+      "finding": "A read-only validation suggests a write as its second follow-up, while the README overstates the protection against overwrites.",
+      "evidence": "`node bin/promptel.js validate examples/support_ticket.prompt --json` suggests `promptel compile examples/support_ticket.prompt --target skill --json`. `cmdCompile` writes to `skills/` by default and passes `allowGenerated: true`, which permits replacing a file containing the generated marker without `--force`. The guide documents that exception. The README's agent section says nothing is overwritten without `--force`.",
+      "fix": "Suggest `compile --stdout --json` for preview after validation, or explicitly label the write action and its destination. Align the README with the guide's overwrite rules."
+    },
+    {
+      "id": "AI-07",
+      "severity": "P2",
+      "area": "Provider discovery",
+      "file": "src/cli/commands.js",
+      "finding": "`doctor` can report no default selection even when `run` has a working environment-selected default.",
+      "evidence": "With provider credentials cleared and `PROMPTEL_MODEL=mock`, `node bin/promptel.js doctor --json` reports `data.defaultSelection: null`. In the same environment, `node bin/promptel.js run examples/support_ticket.prompt --set ticket=demo --dry-run --json` reports `provider: \"mock\"` and `selectedBy: \"PROMPTEL_MODEL\"`.",
+      "fix": "Use the run command's provider resolver for `doctor` and report the selection source. Label the result as the default for prompts without `constraints.model`."
+    },
+    {
+      "id": "AI-08",
+      "severity": "P2",
+      "area": "MCP output size",
+      "file": "src/mcp/server.js",
+      "finding": "The server returns the complete envelope twice for every tool result. Both copies can enter the model context in MCP hosts that expose text and structured content.",
+      "evidence": "An in-memory MCP `guide({})` call returned a 17,831-character JSON text block plus the same full guide in `structuredContent.data.markdown`. The tool response handler applies this duplication to every result. Render additionally repeats the user message in `data.text` and `data.request.messages[0].content`.",
+      "fix": "Keep structured content canonical. Provide a compact text summary where host compatibility permits, and expose one canonical copy of rendered text in a versioned response shape."
+    },
+    {
+      "id": "AI-09",
+      "severity": "P3",
+      "area": "JSON protocol documentation",
+      "file": "README.md, llms.txt, src/schemas.js, src/guide.md",
+      "finding": "The blanket one-envelope promise omits the MCP exception documented in the guide. The CLI accepts `--json` on MCP startup without surfacing that exception.",
+      "evidence": "`node bin/promptel.js mcp --dir examples --json` accepted a non-interactive MCP initialization and `tools/list` exchange. Stdout contained two JSON-RPC replies with `jsonrpc`, `id` and `result`. `node bin/promptel.js schema envelope` describes a single CLI envelope and omits the stdio exception.",
+      "fix": "State the MCP exception in the README, `llms.txt`, and schema description. Consider rejecting an explicit `mcp --json` with a usage envelope before opening the transport."
+    }
+  ]
+}

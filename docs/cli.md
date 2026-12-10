@@ -233,6 +233,7 @@ Options:
   --format <format>    file format (choices: "prompt", "yaml", default:
                        "prompt")
   -o, --output <path>  file to create (default: <kebab-name>.prompt)
+  --stdout             print the template instead of writing a file
   --force              overwrite an existing file
   -h, --help           display help for command
 
