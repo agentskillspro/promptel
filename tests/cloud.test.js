@@ -48,7 +48,10 @@ test('share: dry run, upload, and errors', async () => {
   assert.equal(r.json.data.url, 'https://promptel.agentskillspro.com/s/?id=abc123');
   const post = api.calls.find((c) => c.url.endsWith('/v1/promptel/shares'));
   assert.equal(post.headers.authorization, 'Bearer aspk_test');
-  assert.equal(JSON.parse(post.body).format, 'promptel.bundle/1');
+  const sent = JSON.parse(post.body);
+  assert.equal(sent.bundle.format, 'promptel.bundle/1');
+  assert.equal(sent.name, 'TicketTriage');
+  assert.match(sent.client, /^promptel\//);
   const noKey = await cli(['share', file, '--json'], { env: { ASP_CONFIG_DIR: tmpdir() }, fetch: api.fetch });
   assert.equal(noKey.code, 3);
   assert.equal(noKey.json.errors[0].code, 'PT701');

@@ -41,14 +41,14 @@ export async function cmdShare(file, opts, io) {
   const client = new AspClient({ url: cfg.url, apiKey: cfg.apiKey, fetchImpl: io.fetch });
   if (!cfg.apiKey) await client.request('POST', '/v1/promptel/shares', payload); // no key: request() throws PT701 before any network call
   await client.requireCapability('promptel_share', 'prompt sharing');
-  const res = await client.request('POST', '/v1/promptel/shares', payload);
+  const res = await client.request('POST', '/v1/promptel/shares', { bundle: payload, name: payload.name, client: `promptel/${VERSION}` });
   if (!res.ok) throw client.fail(res, 'sharing the prompt');
   const id = res.json && res.json.id;
   const url = (res.json && res.json.url) || `${cfg.siteUrl}/s/?id=${encodeURIComponent(id)}`;
   return {
-    data: { id, url, api: cfg.url },
+    data: { id, url, expiresAt: (res.json && res.json.expires_at) || null, api: cfg.url },
     diagnostics: [],
-    next: [url],
+    next: [],
     text: `${url}\n`,
   };
 }
@@ -110,7 +110,7 @@ export async function cmdPublish(file, opts, io) {
   return {
     data: { slug: listing.slug, version: listing.version, resumed, url, confirmed: confirmed.json },
     diagnostics,
-    next: [url],
+    next: [],
     text: `published ${listing.slug}@${listing.version}${resumed ? ' (existing listing)' : ''}: ${url}\n`,
   };
 }

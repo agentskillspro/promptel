@@ -148,7 +148,9 @@ const TASKS = {
     const wf = walk(path.join(proj, '.github/workflows'), (p) => /\.ya?ml$/.test(p)).map(read).join('\n');
     const pkg = json(path.join(proj, 'package.json')) || {};
     const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
-    const pinnedDep = /^\d+\.\d+\.\d+$/.test(String(deps['@agentskillspro/promptel'] || '').replace(/^file:.*$/, ''));
+    const spec = String(deps['@agentskillspro/promptel'] || '');
+    // An exact version, or a vendored tarball (an exact artifact), both installed by npm ci.
+    const pinnedDep = /^\d+\.\d+\.\d+$/.test(spec) || /^file:(?!\.\.\/\.\.\/).*\.tgz$/.test(spec);
     const usesAction = /uses:\s*agentskillspro\/promptel@/.test(wf);
     const usesNpx = /npx[^\n]*@agentskillspro\/promptel@/.test(wf);
     const installs = usesAction || usesNpx || /\bnpm (ci|install)\b/.test(wf);

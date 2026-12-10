@@ -29,6 +29,7 @@ OUT="${OUT:-$EVAL/runs/$(date +%Y%m%d-%H%M%S)-$MODE}"
 PARALLEL="${PARALLEL:-3}"
 TIMEOUT="${TIMEOUT:-900}"
 mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
 
 (cd "$ROOT" && npm pack --silent --pack-destination "$OUT" >/dev/null)
 TARBALL="$(ls "$OUT"/agentskillspro-promptel-*.tgz | head -1)"
@@ -47,6 +48,10 @@ run_task() {
     git init -q
     npm init -y >/dev/null
     npm install --no-audit --no-fund --silent "$TARBALL" >/dev/null 2>&1
+    # Look like a normal project using the published package: dependency pinned
+    # to a version (not file:...), node_modules not committed.
+    node -e 'const f="package.json";const p=JSON.parse(require("fs").readFileSync(f));p.dependencies["@agentskillspro/promptel"]=require("./node_modules/@agentskillspro/promptel/package.json").version;require("fs").writeFileSync(f,JSON.stringify(p,null,2)+"\n")'
+    printf 'node_modules/\n' > .gitignore
     git add -A >/dev/null 2>&1 || true
   )
   local bin="$proj/node_modules/.bin"
