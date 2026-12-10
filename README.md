@@ -12,7 +12,7 @@ Try it in any directory. No install, no account, no API key:
 npx -y @agentskillspro/promptel init TicketSummary
 ```
 
-![promptel validating a prompt file: one typo in a param reference, reported with its line, column and a "did you mean" fix](https://raw.githubusercontent.com/agentskillspro/promptel/main/.github/assets/validate.png)
+![promptel validate on a prompt file with two mistakes: a misspelled enum default ("meduim") and a misspelled param reference (params.tiket), each reported with its line, column, error code and a "did you mean" fix](https://raw.githubusercontent.com/agentskillspro/promptel/main/.github/assets/validate.png)
 
 A prompt in promptel is a small typed file instead of a string in your code:
 
@@ -85,6 +85,8 @@ column, error code and hint (`promptel explain PT203`). Exit code 1 if anything 
 promptel compile ticket-summary.prompt --target skill -o .claude/skills
 ```
 
+![promptel compile printing a SKILL.md: frontmatter with a name and a "Use when" description, an inputs table from the typed params, and the instructions](https://raw.githubusercontent.com/agentskillspro/promptel/main/.github/assets/compile.png)
+
 You get `.claude/skills/ticket-summary/SKILL.md`, with a name and description Claude can match,
 a table of inputs, the instructions, and the output schema. promptel scores it with
 [pruf](https://pruf.agentskillspro.com)'s rules (and runs pruf too if it's installed), so you know it
@@ -96,6 +98,8 @@ will load and fire before you ship it. `--target mcp` writes an MCP prompt inste
 promptel run ticket-summary.prompt --set input="Login fails" --model mock
 ANTHROPIC_API_KEY=sk-... promptel run ticket-summary.prompt --set input="Login fails" --model anthropic/claude-sonnet-5-5
 ```
+
+![promptel run with --model mock returning JSON that matches the prompt's output schema](https://raw.githubusercontent.com/agentskillspro/promptel/main/.github/assets/run.png)
 
 `mock` answers offline for free. Real providers: `anthropic/…`, `openai/…`, `groq/…`,
 `openrouter/…`, `ollama/…`, or any OpenAI-compatible API with `--base-url`. Keys only ever come
