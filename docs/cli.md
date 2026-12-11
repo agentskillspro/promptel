@@ -38,6 +38,16 @@ Commands:
                                   link that renders it (needs ASP_API_KEY)
   publish [options] <file>        compile to a skill and list it on the
                                   AgentSkillsPro marketplace (needs ASP_API_KEY)
+  login [options]                 sign in to AgentSkillsPro (for share, shares
+                                  and publish); the login is shared with asp,
+                                  serum and skillsdbg
+  whoami [options]                show which AgentSkillsPro workspace you are
+                                  signed in to
+  logout [options]                forget the stored AgentSkillsPro login for
+                                  this server (shared with asp, serum and
+                                  skillsdbg)
+  shares [options]                list the prompts you have shared, or delete
+                                  one
   guide [options]                 print the full reference for agents: language,
                                   commands, JSON output, error codes
   explain [options] [code]        explain an error code: cause and fix
@@ -287,6 +297,76 @@ Examples:
   $ codex mcp add promptel -- npx -y @agentskillspro/promptel mcp
 ```
 
+## promptel login
+
+```text
+Usage: promptel login [options]
+
+sign in to AgentSkillsPro (for share, shares and publish); the login is shared
+with asp, serum and skillsdbg
+
+Options:
+  --json               print one JSON envelope on stdout (recommended for agents
+                       and scripts)
+  -q, --quiet          only print errors
+  --no-color           disable color
+  --no-wait            print the sign-in link and code, and return at once
+                       (finish with --resume)
+  --resume             wait for a sign-in started with --no-wait
+  --timeout <seconds>  stop waiting after this long (the sign-in can still be
+                       resumed)
+  --key-stdin          store an API key read from stdin instead (for CI); it is
+                       checked first
+  -h, --help           display help for command
+
+Examples:
+  $ promptel login
+  $ promptel login --no-wait --json        # agents: show the link to the user, then:
+  $ promptel login --resume --json
+  $ printf %s "$ASP_KEY" | promptel login --key-stdin
+```
+
+## promptel whoami
+
+```text
+Usage: promptel whoami [options]
+
+show which AgentSkillsPro workspace you are signed in to
+
+Options:
+  --json       print one JSON envelope on stdout (recommended for agents and
+               scripts)
+  -q, --quiet  only print errors
+  --no-color   disable color
+  -h, --help   display help for command
+
+Examples:
+  $ promptel whoami
+  $ promptel whoami --json
+```
+
+## promptel logout
+
+```text
+Usage: promptel logout [options]
+
+forget the stored AgentSkillsPro login for this server (shared with asp, serum
+and skillsdbg)
+
+Options:
+  --json       print one JSON envelope on stdout (recommended for agents and
+               scripts)
+  -q, --quiet  only print errors
+  --no-color   disable color
+  --revoke     also revoke the key on the server first
+  --all        forget the logins for every server in the config
+  -h, --help   display help for command
+
+Examples:
+  $ promptel logout
+  $ promptel logout --revoke
+```
+
 ## promptel share
 
 ```text
@@ -309,6 +389,26 @@ Options:
 Examples:
   $ promptel share ticket.prompt --json
   $ promptel share ticket.prompt --dry-run --json
+```
+
+## promptel shares
+
+```text
+Usage: promptel shares [options]
+
+list the prompts you have shared, or delete one
+
+Options:
+  --json         print one JSON envelope on stdout (recommended for agents and
+                 scripts)
+  -q, --quiet    only print errors
+  --no-color     disable color
+  --delete <id>  delete this share so its link stops working
+  -h, --help     display help for command
+
+Examples:
+  $ promptel shares --json
+  $ promptel shares --delete pts_...
 ```
 
 ## promptel publish

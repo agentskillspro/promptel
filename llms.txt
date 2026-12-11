@@ -13,6 +13,8 @@ Workflow:
 4. `promptel run ticket-summary.prompt --set input=hi --model mock --json` - try it offline
 5. `promptel compile ticket-summary.prompt --target skill --json` - write skills/<slug>/SKILL.md
 
+Account (only for share, shares and publish): `promptel login --no-wait --json` returns a link and code for the user to approve, then `promptel login --resume --json`. The login is shared with asp, serum and skillsdbg; CI uses ASP_API_KEY.
+
 ## Docs
 
 - [Guide (full reference)](https://promptel.agentskillspro.com/docs/guide/): language, commands, JSON output, error codes

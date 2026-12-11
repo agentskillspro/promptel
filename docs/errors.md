@@ -60,6 +60,10 @@ Every diagnostic promptel reports has a code, a hint, and a link here. `promptel
 | [PT608](#pt608) | warning | 0 | Description is thin |
 | [PT701](#pt701) | error | 3 | Not signed in to AgentSkillsPro |
 | [PT702](#pt702) | error | 3 | Server does not offer this feature |
+| [PT704](#pt704) | error | 3 | Sign-in was denied |
+| [PT705](#pt705) | error | 3 | Sign-in expired |
+| [PT706](#pt706) | error | 3 | Sign-in still waiting for approval |
+| [PT707](#pt707) | error | 2 | No sign-in in progress |
 | [PT703](#pt703) | error | 3 | AgentSkillsPro API error |
 | [PT801](#pt801) | warning | 0 | Setting ignored for this model |
 | [PT802](#pt802) | warning | 0 | Legacy syntax normalized |
@@ -488,9 +492,9 @@ Fix: Describe what the prompt does in a full sentence.
 
 **Not signed in to AgentSkillsPro** (error, exit code 3)
 
-Cause: share and publish need an AgentSkillsPro API key.
+Cause: share, shares and publish need an AgentSkillsPro account, and no credential for this server was found (or it was revoked).
 
-Fix: Set ASP_API_KEY, or sign in with another AgentSkillsPro tool (the key is shared via ~/.config/agentskillspro/config.toml).
+Fix: Run `promptel login` (the login is shared with asp, serum and skillsdbg), or set ASP_API_KEY in CI.
 
 ## PT702
 
@@ -499,6 +503,38 @@ Fix: Set ASP_API_KEY, or sign in with another AgentSkillsPro tool (the key is sh
 Cause: GET /v1/capabilities on the configured server does not list the capability this command needs.
 
 Fix: Check ASP_API_URL. Self-hosted servers may not offer sharing or publishing.
+
+## PT704
+
+**Sign-in was denied** (error, exit code 3)
+
+Cause: The sign-in request was rejected in the browser.
+
+Fix: Run `promptel login` again and approve it.
+
+## PT705
+
+**Sign-in expired** (error, exit code 3)
+
+Cause: The sign-in code expired before it was approved.
+
+Fix: Run `promptel login` again; codes are valid for a few minutes.
+
+## PT706
+
+**Sign-in still waiting for approval** (error, exit code 3)
+
+Cause: The sign-in has not been approved yet and --timeout ran out first.
+
+Fix: Approve it at the link shown, then run `promptel login --resume`.
+
+## PT707
+
+**No sign-in in progress** (error, exit code 2)
+
+Cause: `promptel login --resume` found no sign-in started with `promptel login --no-wait`.
+
+Fix: Start one with `promptel login --no-wait`.
 
 ## PT703
 

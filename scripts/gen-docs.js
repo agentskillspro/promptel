@@ -36,7 +36,7 @@ async function help(argv) {
 }
 
 export async function cliMarkdown() {
-  const commands = ['validate', 'render', 'run', 'convert', 'compile', 'init', 'setup', 'mcp', 'share', 'publish', 'guide', 'explain', 'schema', 'doctor'];
+  const commands = ['validate', 'render', 'run', 'convert', 'compile', 'init', 'setup', 'mcp', 'login', 'whoami', 'logout', 'share', 'shares', 'publish', 'guide', 'explain', 'schema', 'doctor'];
   const lines = ['# CLI reference', '', '<!-- Generated from the CLI\'s --help by `npm run docs`. Do not edit by hand. -->', '', '```text', await help(['--help']), '```', ''];
   for (const c of commands) lines.push(`## promptel ${c}`, '', '```text', await help([c, '--help']), '```', '');
   return lines.join('\n');

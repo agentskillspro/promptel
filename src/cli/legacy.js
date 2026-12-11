@@ -4,7 +4,7 @@
 import { diag } from '../errors.js';
 import { shq } from './output.js';
 
-const COMMANDS = new Set(['validate', 'render', 'run', 'convert', 'compile', 'init', 'setup', 'mcp', 'share', 'publish', 'guide', 'explain', 'schema', 'doctor', 'help']);
+const COMMANDS = new Set(['validate', 'render', 'run', 'convert', 'compile', 'init', 'setup', 'mcp', 'share', 'shares', 'publish', 'login', 'logout', 'whoami', 'guide', 'explain', 'schema', 'doctor', 'help']);
 
 export function detectLegacy(argv) {
   const first = argv.find((a) => !a.startsWith('-'));

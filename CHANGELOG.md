@@ -17,7 +17,7 @@ model, and hooks, most techniques, constraints and output schemas were parsed an
 - `compile --target skill|mcp|json`: Claude Agent Skills scored with pruf's rules (and checked by pruf when installed), MCP prompt definitions, JSON with params/output schemas.
 - MCP server (`promptel mcp`): tools for every command, and every prompt file as an MCP prompt.
 - `promptel setup`: installs promptel's own Agent Skill.
-- `share` and `publish` for AgentSkillsPro (needs `ASP_API_KEY`).
+- AgentSkillsPro account commands: `login` (device code, with `--no-wait`/`--resume` for agents and `--key-stdin` for CI), `whoami`, `logout [--revoke]`, `share`, `shares [--delete]` and `publish`. The login lives in the shared `agentskillspro/config.toml`, so it is shared with asp, serum and skillsdbg.
 - GitHub Action (`agentskillspro/promptel@v0.4.0`), listed on the GitHub Marketplace. It runs the promptel bundled with the action, so it needs no npm download.
 - Lossless `.prompt` <-> `.prompt.yml` conversion, enforced by property-based tests; `convert --check`.
 

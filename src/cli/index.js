@@ -262,6 +262,38 @@ export async function runCli(argv, io = {}) {
     .addHelpText('after', examples('promptel publish ticket.prompt --dry-run --json', 'promptel publish ticket.prompt --json'))
     .action(action('publish', async (file, opts, io) => (await import('../cloud/commands.js')).cmdPublish(file, opts, io)));
 
+  common(program.command('login'))
+    .description('sign in to AgentSkillsPro (for share, shares and publish); the login is shared with asp, serum and skillsdbg')
+    .option('--no-wait', 'print the sign-in link and code, and return at once (finish with --resume)')
+    .option('--resume', 'wait for a sign-in started with --no-wait')
+    .option('--timeout <seconds>', 'stop waiting after this long (the sign-in can still be resumed)')
+    .option('--key-stdin', 'store an API key read from stdin instead (for CI); it is checked first')
+    .addHelpText('after', examples(
+      'promptel login',
+      'promptel login --no-wait --json        # agents: show the link to the user, then:',
+      'promptel login --resume --json',
+      'printf %s "$ASP_KEY" | promptel login --key-stdin',
+    ))
+    .action(action('login', async (opts, io) => (await import('../cloud/auth.js')).cmdLogin(opts, io)));
+
+  common(program.command('whoami'))
+    .description('show which AgentSkillsPro workspace you are signed in to')
+    .addHelpText('after', examples('promptel whoami', 'promptel whoami --json'))
+    .action(action('whoami', async (opts, io) => (await import('../cloud/auth.js')).cmdWhoami(opts, io)));
+
+  common(program.command('logout'))
+    .description('forget the stored AgentSkillsPro login for this server (shared with asp, serum and skillsdbg)')
+    .option('--revoke', 'also revoke the key on the server first')
+    .option('--all', 'forget the logins for every server in the config')
+    .addHelpText('after', examples('promptel logout', 'promptel logout --revoke'))
+    .action(action('logout', async (opts, io) => (await import('../cloud/auth.js')).cmdLogout(opts, io)));
+
+  common(program.command('shares'))
+    .description('list the prompts you have shared, or delete one')
+    .option('--delete <id>', 'delete this share so its link stops working')
+    .addHelpText('after', examples('promptel shares --json', 'promptel shares --delete pts_...'))
+    .action(action('shares', async (opts, io) => (await import('../cloud/auth.js')).cmdShares(opts, io)));
+
   common(program.command('guide'))
     .description('print the full reference for agents: language, commands, JSON output, error codes')
     .addHelpText('after', examples('promptel guide', 'promptel guide | less'))

@@ -19,7 +19,7 @@ class Sink {
 }
 
 /** Run the CLI in-process. Returns { code, stdout, stderr, json }. */
-export async function cli(argv, { cwd = ROOT, env = {}, stdin, clients, fetch } = {}) {
+export async function cli(argv, { cwd = ROOT, env = {}, stdin, clients, fetch, sleep, now } = {}) {
   const stdout = new Sink();
   const stderr = new Sink();
   const code = await runCli(argv, {
@@ -30,6 +30,8 @@ export async function cli(argv, { cwd = ROOT, env = {}, stdin, clients, fetch } 
     stdinText: stdin,
     clients,
     fetch,
+    sleep,
+    now,
   });
   let json = null;
   if (argv.includes('--json')) json = JSON.parse(stdout.data);

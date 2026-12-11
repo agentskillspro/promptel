@@ -1,8 +1,12 @@
 // A small client for the AgentSkillsPro API (api.agentskillspro.com).
+// Never follows redirects (the bearer token must only reach the configured
+// server) and only talks HTTPS, or plain HTTP to localhost for development.
 
 import { diag, PromptelError } from '../errors.js';
 import { VERSION } from '../version.js';
 import { isSafeUrl } from './config.js';
+
+const TIMEOUT_MS = 30_000;
 
 export class AspClient {
   constructor({ url, apiKey, fetchImpl }) {
@@ -11,10 +15,15 @@ export class AspClient {
     this.fetch = fetchImpl || globalThis.fetch;
   }
 
-  async request(method, path, body, { auth = true } = {}) {
-    if (auth && !this.apiKey) {
-      throw new PromptelError(diag('PT701', 'this needs an AgentSkillsPro API key', {
-        hint: 'set ASP_API_KEY (create one at https://console.agentskillspro.com/keys), or sign in with another AgentSkillsPro tool',
+  /**
+   * One request. `auth`: send the stored key (and require one). `token`: send
+   * this bearer instead. Returns { status, ok, json, text }.
+   */
+  async request(method, path, body, { auth = true, token = null } = {}) {
+    const bearer = token || (auth ? this.apiKey : null);
+    if (auth && !bearer) {
+      throw new PromptelError(diag('PT701', 'this needs an AgentSkillsPro account', {
+        hint: 'run `promptel login` (shared with asp, serum and skillsdbg), or set ASP_API_KEY in CI',
       }));
     }
     if (!isSafeUrl(this.url)) {
@@ -28,10 +37,11 @@ export class AspClient {
           'user-agent': `promptel/${VERSION}`,
           accept: 'application/json',
           ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
-          ...(auth ? { authorization: `Bearer ${this.apiKey}` } : {}),
+          ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
         redirect: 'error',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (e) {
       throw new PromptelError(diag('PT703', `could not reach ${this.url}: ${e.message}`, { hint: 'check your connection and ASP_API_URL' }));
@@ -47,8 +57,10 @@ export class AspClient {
   }
 
   fail(res, what) {
-    if (res.status === 401) return new PromptelError(diag('PT701', `${what}: the API key was rejected (401)`, { hint: 'check ASP_API_KEY' }));
-    if (res.status === 403) return new PromptelError(diag('PT702', `${what}: your AgentSkillsPro plan does not allow this (403)`));
+    if (res.status === 401) {
+      return new PromptelError(diag('PT701', `${what}: the credential was refused (401)`, { hint: 'it may have been revoked; run `promptel login` again' }));
+    }
+    if (res.status === 403) return new PromptelError(diag('PT702', `${what}: your AgentSkillsPro plan or role does not allow this (403)`));
     const msg = (res.json && (res.json.error || res.json.message)) || res.text.slice(0, 200) || `HTTP ${res.status}`;
     return new PromptelError(diag('PT703', `${what} failed (${res.status}): ${typeof msg === 'string' ? msg : JSON.stringify(msg)}`));
   }
@@ -66,5 +78,12 @@ export class AspClient {
         hint: 'check ASP_API_URL; self-hosted servers may not offer this',
       }));
     }
+  }
+
+  /** GET /v1/auth/session: who a credential belongs to. */
+  async session(token) {
+    const res = await this.request('GET', '/v1/auth/session', undefined, token ? { token } : {});
+    if (!res.ok || !res.json) throw this.fail(res, 'checking the sign-in');
+    return res.json;
   }
 }

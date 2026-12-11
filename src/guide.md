@@ -245,8 +245,12 @@ All commands accept `--json`, `-q/--quiet` and `--no-color`.
 | `init [Name]` | Scaffold a prompt. `--format yaml`, `-o`, `--force`. | `{file, name, format}` |
 | `setup` | Install promptel's own Agent Skill into `.claude/skills/promptel/`. `--user` for `~/.claude/skills`, `--agents-md` to add a note to AGENTS.md. | `{files, scope}` |
 | `mcp` | Run the MCP server on stdio. `--dir` limits what it can read and write; `--allow-live` lets its `run` tool call real models. | (long-running; no `--json`) |
-| `share <file>` | Upload to AgentSkillsPro and get a link. `--dry-run`. Needs `ASP_API_KEY`. | `{id, url}` |
-| `publish <file>` | Compile to a skill and list it on the AgentSkillsPro marketplace. `--dry-run`, `--private`, `--price-cents`, `--skill-version`. | `{slug, version, url}` |
+| `login` | Sign in to AgentSkillsPro (device code). `--no-wait` / `--resume` for agents, `--timeout`, `--key-stdin` for CI. | `{status, workspaceId, email, profile, file}` |
+| `whoami` | Which workspace you are signed in to. | `{signedIn, workspaceId, email, keySource}` |
+| `logout` | Forget the login for this server. `--revoke` also revokes the key; `--all` every server. | `{cleared, revoked}` |
+| `share <file>` | Upload to AgentSkillsPro and get a link. `--dry-run`. Needs a login. | `{id, url, expiresAt}` |
+| `shares` | List your shared prompts; `--delete <id>` removes one. | `{shares}` / `{deleted}` |
+| `publish <file>` | Compile to a skill and list it on the AgentSkillsPro marketplace. `--dry-run`, `--private`, `--price-cents`, `--skill-version`. Needs a login. | `{slug, version, url, resumed}` |
 | `guide` | This document. | `{markdown}` |
 | `explain [code]` | One error code, or `--all`. | `{code, title, severity, exit, cause, fix, docs}` |
 | `schema <what> [file]` | JSON Schema for `ast`, `envelope`, or a prompt's `params` / `output`. | `{schema}` |
@@ -312,6 +316,28 @@ returning the same envelope as the CLI (as structured content). `run` only uses 
 model unless the server was started with `--allow-live`. Every valid prompt file under the
 directory is also an MCP prompt, with its params as arguments; the server never reads or writes
 outside its directory.
+
+## AgentSkillsPro account (optional)
+
+Only `share`, `shares` and `publish` need an account; everything else works offline.
+
+```sh
+promptel login            # prints a link and a code; approve it in the browser
+promptel whoami --json
+promptel share examples/support_ticket.prompt --json
+promptel publish examples/support_ticket.prompt --dry-run --json
+promptel logout
+```
+
+The login is stored in `<config dir>/agentskillspro/config.toml` (`~/.config` on Linux,
+`~/Library/Application Support` on macOS, `%APPDATA%` on Windows; `ASP_CONFIG_DIR` overrides the
+directory), the same file `asp`, `serum` and `skillsdbg` use: signing in with any of them signs in
+all. A stored login is only ever sent to the server that issued it. In CI, set `ASP_API_KEY`
+instead, or pipe a key to `promptel login --key-stdin`. `ASP_API_URL` points at another server.
+
+Agents cannot click a link, so: run `promptel login --no-wait --json`, show the user `data.link`
+and `data.userCode`, and after they approve run `promptel login --resume --json`. Never ask the
+user to paste a key into the conversation.
 
 ## CI
 

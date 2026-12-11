@@ -13,6 +13,7 @@ npm run lint           # eslint
 npm run docs           # regenerate docs/errors.md and docs/cli.md from the source
 UPDATE_GOLDEN=1 npm run test:quick   # rewrite tests/golden/*.json after an intended output change
 node bin/promptel.js validate examples --json
+API_DIR=../api-claudeskillspro-com bash scripts/api-e2e.sh   # login/share/publish against a real local API (needs docker)
 ```
 
 Node >= 22.15. The package is ESM (`"type": "module"`).

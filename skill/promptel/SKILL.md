@@ -73,6 +73,18 @@ prompt Name {
 
 Only chainOfThought and fewShot techniques exist. hooks and harmony were removed.
 
+## Share or publish (needs an AgentSkillsPro login)
+
+```sh
+promptel whoami --json                 # data.signedIn
+promptel login --no-wait --json        # show the user data.link and data.userCode
+promptel login --resume --json         # after they approve it
+promptel share ticket-summary.prompt --json
+promptel publish ticket-summary.prompt --dry-run --json
+```
+
+The login is shared with asp, serum and skillsdbg. Never ask for a key in chat.
+
 ## Common errors
 
 | Code | Fix |
@@ -84,5 +96,6 @@ Only chainOfThought and fewShot techniques exist. hooks and harmony were removed
 | PT301 / PT303 | Missing or unknown param: `promptel schema params <file>` |
 | PT401 | No provider key: use `--model mock`, or ask the user to set one |
 | PT502 | Answer does not match the output schema: see `data.output` |
+| PT701 | Not signed in: `promptel login --no-wait --json`, then `--resume` |
 
 Always show the user the command you ran and the relevant part of the output.

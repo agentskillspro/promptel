@@ -160,7 +160,8 @@ promptel writes the skill. The other tools check, test and serve it:
 
 `promptel share` gives you a link that renders a prompt for a reviewer, and `promptel publish`
 lists the compiled skill on the [AgentSkillsPro marketplace](https://www.agentskillspro.com).
-Both need an `ASP_API_KEY`; everything else works offline without an account.
+Both need an account: run `promptel login` once (the login is shared with asp, serum and
+skillsdbg), or set `ASP_API_KEY` in CI. Everything else works offline without one.
 
 ## Migrating from 0.3
 

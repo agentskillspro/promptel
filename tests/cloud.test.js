@@ -26,20 +26,67 @@ function fakeApi({ caps = ['publish', 'promptel_share'], listingStatus = 200, co
 const env = { ASP_API_KEY: 'aspk_test', ASP_API_URL: 'https://api.test', ASP_CONFIG_DIR: tmpdir() };
 const file = path.join(EXAMPLES, 'support_ticket.prompt');
 
-test('credentials: env first, then the shared config file (only for the server it was saved for)', () => {
+test('credentials: the shared config in both asp and serum layouts, bound to the server that issued them', () => {
   const dir = tmpdir();
-  assert.equal(cloudConfig({ ASP_CONFIG_DIR: dir }).apiKey, null);
-  assert.equal(cloudConfig({ ASP_CONFIG_DIR: dir }).url, 'https://api.agentskillspro.com');
-  write(dir, 'agentskillspro/config.toml', 'api_key = "aspk_file"\n');
-  assert.equal(configFile({ ASP_CONFIG_DIR: dir }), path.join(dir, 'agentskillspro/config.toml'));
-  assert.equal(cloudConfig({ ASP_CONFIG_DIR: dir }).apiKey, 'aspk_file');
-  assert.equal(cloudConfig({ ASP_CONFIG_DIR: dir, ASP_API_URL: 'https://other.example' }).apiKey, null, 'not sent to another server');
-  assert.equal(cloudConfig({ ASP_CONFIG_DIR: dir, ASP_API_KEY: 'env' }).keySource, 'ASP_API_KEY');
-  assert.equal(cloudConfig({ XDG_CONFIG_HOME: dir }).apiKey, 'aspk_file');
-  const other = tmpdir();
-  write(other, 'agentskillspro/config.toml', 'api_url = "https://self-hosted.example"\n');
-  assert.equal(cloudConfig({ ASP_CONFIG_DIR: other, ASP_API_KEY: 'env' }).apiKey, null, 'an env key does not follow a URL from the config file');
-  assert.equal(cloudConfig({ ASP_CONFIG_DIR: other, ASP_API_KEY: 'env', ASP_API_URL: 'https://self-hosted.example' }).apiKey, 'env');
+  const env = { ASP_CONFIG_DIR: dir };
+  assert.equal(configFile(env), path.join(dir, 'config.toml'), 'ASP_CONFIG_DIR is the agentskillspro directory itself, as in asp and serum');
+  assert.equal(cloudConfig(env).apiKey, null);
+  assert.equal(cloudConfig(env).url, 'https://api.agentskillspro.com');
+  assert.equal(cloudConfig({ XDG_CONFIG_HOME: '/x', HOME: '/h' }).file, process.platform === 'linux' ? '/x/agentskillspro/config.toml' : cloudConfig({ XDG_CONFIG_HOME: '/x', HOME: '/h' }).file);
+
+  // serum / skillsdbg: top-level token, sent to production (or ASP_API_URL).
+  write(dir, 'config.toml', 'token = "aspk_serum"\nworkspace_id = "ws_1"\n');
+  assert.equal(cloudConfig(env).apiKey, 'aspk_serum');
+  assert.equal(cloudConfig(env).workspaceId, 'ws_1');
+
+  // asp: profiles, with the credential bound to its origin.
+  write(dir, 'config.toml', [
+    'current = "work"',
+    '[profiles.cloud]', 'url = "https://api.agentskillspro.com"', 'kind = "agentskillspro"', 'token = "aspk_cloud"', 'credential_origin = "https://api.agentskillspro.com"',
+    '[profiles.work]', 'url = "http://127.0.0.1:9999"', 'kind = "agentskillspro"', 'token = "aspk_work"', 'credential_origin = "http://127.0.0.1:9999"',
+    '[profiles.kf]', 'url = "https://kungfu.example"', 'kind = "kungfu"', 'api_key = "kf"', 'credential_origin = "https://kungfu.example"',
+  ].join('\n') + '\n');
+  assert.deepEqual([cloudConfig(env).url, cloudConfig(env).apiKey], ['http://127.0.0.1:9999', 'aspk_work'], 'the selected asp profile wins');
+  assert.equal(cloudConfig({ ...env, ASP_API_URL: 'https://api.agentskillspro.com' }).apiKey, 'aspk_cloud');
+  assert.equal(cloudConfig({ ...env, ASP_API_URL: 'https://evil.example' }).apiKey, null, 'no stored token goes to another origin');
+  write(dir, 'config.toml', 'current = "kf"\n[profiles.kf]\nurl = "https://kungfu.example"\nkind = "kungfu"\napi_key = "kf"\n');
+  assert.equal(cloudConfig(env).url, 'https://api.agentskillspro.com', 'a selected kungfu core is not an AgentSkillsPro API');
+  write(dir, 'config.toml', '[profiles.cloud]\nurl = "https://api.agentskillspro.com"\ntoken = "aspk_moved"\ncredential_origin = "https://old.example"\n');
+  assert.equal(cloudConfig(env).apiKey, null, 'a token whose origin no longer matches is not sent (asp semantics)');
+
+  // ASP_API_KEY: production, or a server named in ASP_API_URL alongside it.
+  assert.equal(cloudConfig({ ...env, ASP_API_KEY: 'env' }).keySource, 'ASP_API_KEY');
+  assert.equal(cloudConfig({ ...env, ASP_API_KEY: 'env', ASP_API_URL: 'https://self.example' }).apiKey, 'env');
+});
+
+test('login writes a config both asp and serum read; logout forgets it and keeps everything else', async () => {
+  const { saveLogin, clearLogin, readConfig } = await import('../src/cloud/config.js');
+  const dir = tmpdir();
+  const env = { ASP_CONFIG_DIR: path.join(dir, 'asp') };
+  write(path.join(dir, 'asp'), 'config.toml', 'current = "cloud"\n[profiles.kf]\nurl = "https://kungfu.example"\nkind = "kungfu"\napi_key = "kf"\ncredential_origin = "https://kungfu.example"\n');
+  saveLogin(env, 'https://api.agentskillspro.com', 'aspk_new', 'ws_9');
+  const c = readConfig(env);
+  assert.equal(c.profiles.cloud.token, 'aspk_new');
+  assert.equal(c.profiles.cloud.credential_origin, 'https://api.agentskillspro.com');
+  assert.equal(c.profiles.cloud.kind, 'agentskillspro');
+  assert.equal(c.token, 'aspk_new', 'serum and skillsdbg read the top-level token');
+  assert.equal(c.profiles.kf.api_key, 'kf', 'other cores are untouched');
+  assert.equal(c.current, 'cloud');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(dir, 'asp/config.toml')).mode & 0o777, 0o600);
+  saveLogin(env, 'http://127.0.0.1:5000', 'aspk_local', 'ws_l');
+  assert.equal(readConfig(env).profiles['127-0-0-1-5000'].token, 'aspk_local', 'another server gets its own profile');
+  assert.equal(readConfig(env).token, 'aspk_new', 'and does not replace the production login');
+  clearLogin(env, 'https://api.agentskillspro.com');
+  const after = readConfig(env);
+  assert.equal(after.profiles.cloud.token, undefined);
+  assert.equal(after.token, undefined);
+  assert.equal(after.profiles['127-0-0-1-5000'].token, 'aspk_local');
+  assert.equal(after.profiles.kf.api_key, 'kf');
+  clearLogin(env, 'https://api.agentskillspro.com', { all: true });
+  assert.equal(readConfig(env).profiles['127-0-0-1-5000'].token, undefined);
+  fs.rmSync(path.join(dir, 'asp/config.toml'));
+  fs.symlinkSync('/etc/hostname', path.join(dir, 'asp/config.toml'));
+  assert.throws(() => saveLogin(env, 'https://api.agentskillspro.com', 'x'), /symlink/);
 });
 
 test('share: dry run, upload, and errors', async () => {

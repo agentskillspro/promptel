@@ -18,7 +18,7 @@ function envelopeOk(r) {
   return r.json;
 }
 
-const COMMANDS = ['validate', 'render', 'run', 'convert', 'compile', 'init', 'setup', 'mcp', 'share', 'publish', 'guide', 'explain', 'schema', 'doctor'];
+const COMMANDS = ['validate', 'render', 'run', 'convert', 'compile', 'init', 'setup', 'mcp', 'login', 'whoami', 'logout', 'share', 'shares', 'publish', 'guide', 'explain', 'schema', 'doctor'];
 
 test('every subcommand documents examples in --help', async () => {
   for (const c of COMMANDS) {

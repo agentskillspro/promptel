@@ -98,8 +98,10 @@ async function runDocCommand(line, baseDir) {
     const [k, v] = words.shift().split('=');
     env[k] = v === '...' ? 'test-key' : v;
   }
-  assert.equal(words.shift(), 'promptel', line);
-  if (words[0] === 'mcp') return { skipped: true };
+  if (words[0] !== 'promptel') return { skipped: true }; // e.g. printf ... | promptel login --key-stdin
+  words.shift();
+  // mcp is long-running; the account commands need a live API (covered by scripts/api-e2e.sh).
+  if (['mcp', 'login', 'logout', 'whoami', 'shares'].includes(words[0])) return { skipped: true };
   // `run` with a real (or default) model would need a key and the network: check it as a dry run.
   const needsNetwork = words[0] === 'run' && !words.includes('mock') && !words.includes('--dry-run');
   if (needsNetwork || ['share', 'publish'].includes(words[0])) {
