@@ -51,10 +51,18 @@ From that one file you get:
 ## Install
 
 ```sh
-npm install -g @agentskillspro/promptel     # or run any command with npx -y @agentskillspro/promptel
+npm install -g @agentskillspro/promptel                # or run any command with npx -y @agentskillspro/promptel
+pipx install promptel                                   # or pip install promptel / uvx promptel: brings its own Node.js
+brew install agentskillspro/tap/promptel                # macOS and Linux
+scoop bucket add agentskillspro https://github.com/agentskillspro/scoop-bucket && scoop install promptel   # Windows
+yay -S promptel                                         # Arch Linux (AUR)
+docker run --rm -v "$PWD:/work" ghcr.io/agentskillspro/promptel validate .
 ```
 
-Node 22.15 or newer. Also usable as a library: `import { render, run } from '@agentskillspro/promptel'`.
+The npm, Homebrew, Scoop and AUR packages use your Node.js 22.15 or newer; the PyPI package installs
+its own. Every release also has a standalone `promptel-<version>.tgz` (unpack it and run `bin/promptel`)
+on the [releases page](https://github.com/agentskillspro/promptel/releases).
+Also usable as a library: `import { render, run } from '@agentskillspro/promptel'`.
 
 ## What do you need?
 

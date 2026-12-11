@@ -169,6 +169,4 @@ export function writeOutput(abs, content, { force = false, cwd, allowGenerated =
   return { path: display(abs, cwd), bytes: Buffer.byteLength(content), overwritten };
 }
 
-export function packageFile(rel) {
-  return new URL(`../../${rel}`, import.meta.url);
-}
+export { packageFile } from '../paths.js';

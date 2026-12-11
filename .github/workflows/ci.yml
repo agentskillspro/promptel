@@ -32,6 +32,19 @@ jobs:
       - run: npm run test:quick
         if: matrix.os != 'ubuntu-latest'
       - run: node bin/promptel.js validate examples --format github
+      - name: The standalone bundle runs here too
+        shell: bash
+        run: |
+          node scripts/build-dist.mjs
+          v=$(node -p "require('./package.json').version")
+          if [ "$RUNNER_OS" = Windows ]; then
+            cmd //c "dist\\promptel-$v\\bin\\promptel.cmd" --version
+            cmd //c "dist\\promptel-$v\\bin\\promptel.cmd" validate examples --json > out.json
+          else
+            "dist/promptel-$v/bin/promptel" --version
+            "dist/promptel-$v/bin/promptel" validate examples --json > out.json
+          fi
+          node -e "const j=require('./out.json'); if (!j.ok || j.data.summary.ok !== 6) process.exit(1)"
 
   package:
     runs-on: ubuntu-latest
@@ -54,6 +67,64 @@ jobs:
           npx promptel run support_ticket.prompt --set ticket="Login fails" --model mock --json
           npx promptel compile support_ticket.prompt --json
           test -f skills/ticket-triage/SKILL.md
+
+  # Every non-npm channel, built and installed the way a user would get it.
+  distribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: Build the bundle, the PyPI package and the manifests
+        run: |
+          python -m pip install --quiet build
+          node scripts/build-dist.mjs
+          node scripts/build-pypi.mjs
+          v=$(node -p "require('./package.json').version")
+          node scripts/render-packages.mjs
+          mkdir -p /tmp/pkg && cp "dist/promptel-$v.tgz" /tmp/pkg/
+          node scripts/render-packages.mjs --base-url file:///tmp/pkg --out /tmp/pkg/manifests
+      - name: PyPI wheel, in a clean virtualenv with no Node on PATH
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet dist/pypi/promptel-*.whl
+          cp examples/support_ticket.prompt /tmp/
+          cd /tmp
+          env PATH=/tmp/venv/bin:/usr/bin:/bin bash -c '
+            set -e
+            ! command -v node
+            promptel --version
+            promptel validate support_ticket.prompt
+            promptel run support_ticket.prompt --set ticket=x --model mock --json | python3 -c "import json,sys; assert json.load(sys.stdin)[\"ok\"]"
+            set +e; promptel nope --json >/dev/null; test $? = 2'
+      - name: Docker image
+        run: |
+          v=$(node -p "require('./package.json').version")
+          docker build -q -f packages/docker/Dockerfile --build-arg VERSION="$v" -t promptel:ci dist/
+          docker run --rm promptel:ci --version
+          docker run --rm -v "$PWD/examples:/work:ro" promptel:ci validate . --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).data.summary.ok!==6)process.exit(1)})"
+      - name: Homebrew formula (install, test, strict audit)
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          export HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ENV_HINTS=1
+          brew tap-new --no-git local/promptel
+          cp /tmp/pkg/manifests/homebrew/Formula/promptel.rb "$(brew --repository local/promptel)/Formula/"
+          brew install --formula local/promptel/promptel
+          promptel --version
+          brew test local/promptel/promptel
+          brew audit --strict --new --formula local/promptel/promptel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distribution
+          path: |
+            dist/*.tgz
+            dist/pypi/
+            dist/packages/
 
   action:
     runs-on: ubuntu-latest

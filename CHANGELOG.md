@@ -19,6 +19,7 @@ model, and hooks, most techniques, constraints and output schemas were parsed an
 - `promptel setup`: installs promptel's own Agent Skill.
 - AgentSkillsPro account commands: `login` (device code, with `--no-wait`/`--resume` for agents and `--key-stdin` for CI), `whoami`, `logout [--revoke]`, `share`, `shares [--delete]` and `publish`. The login lives in the shared `agentskillspro/config.toml`, so it is shared with asp, serum and skillsdbg.
 - GitHub Action (`agentskillspro/promptel@v0.4.0`), listed on the GitHub Marketplace. It runs the promptel bundled with the action, so it needs no npm download.
+- Packages beyond npm: PyPI (`pipx install promptel`, bringing its own Node.js), Homebrew (`agentskillspro/tap`), Scoop, the AUR, a Docker image on ghcr.io, and a standalone tarball on every GitHub release.
 - Lossless `.prompt` <-> `.prompt.yml` conversion, enforced by property-based tests; `convert --check`.
 
 ### Changed

@@ -28,7 +28,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test --experimental-test-coverage --test-coverage-lines=85 --test-coverage-branches=75 --test-coverage-functions=85 --test-coverage-exclude='tests/**' --test-coverage-exclude='scripts/**' 'tests/**/*.test.js'",
+    "test": "node --test --experimental-test-coverage --test-coverage-lines=85 --test-coverage-branches=75 --test-coverage-functions=85 --test-coverage-exclude='tests/**' --test-coverage-exclude='scripts/**' --test-coverage-exclude='dist/**' --test-coverage-exclude='**/dist/**' --test-coverage-exclude='packages/**' --test-coverage-exclude='**/lib/promptel.mjs' 'tests/**/*.test.js'",
     "test:quick": "node --test 'tests/**/*.test.js'",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -78,6 +78,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "fast-check": "^4.11.0",
     "globals": "^17.15.0"

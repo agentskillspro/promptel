@@ -133,3 +133,6 @@ dist
 reports/critic/*.log
 scripts/agent-eval/runs/
 *.tgz
+
+# build output
+dist/

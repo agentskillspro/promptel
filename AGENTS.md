@@ -14,6 +14,9 @@ npm run docs           # regenerate docs/errors.md and docs/cli.md from the sour
 UPDATE_GOLDEN=1 npm run test:quick   # rewrite tests/golden/*.json after an intended output change
 node bin/promptel.js validate examples --json
 API_DIR=../api-claudeskillspro-com bash scripts/api-e2e.sh   # login/share/publish against a real local API (needs docker)
+node scripts/build-dist.mjs        # the standalone bundle + tarball every non-npm channel installs
+node scripts/build-pypi.mjs        # the PyPI wheel (uses nodejs-wheel-binaries for Node.js)
+node scripts/render-packages.mjs   # Homebrew formula, Scoop manifest, AUR PKGBUILD for that tarball
 ```
 
 Node >= 22.15. The package is ESM (`"type": "module"`).
@@ -35,6 +38,7 @@ Node >= 22.15. The package is ESM (`"type": "module"`).
 | `src/guide.md` | the agent-facing reference |
 | `skill/promptel/SKILL.md` | promptel's own Agent Skill (installed by `promptel setup`) |
 | `scripts/agent-eval/` | Codex-driven usability eval and critic passes |
+| `packages/` | the npm alias, the PyPI package, the Docker image; `.github/workflows/release.yml` publishes them all |
 
 ## Rules
 

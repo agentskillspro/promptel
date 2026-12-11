@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['node_modules/', 'coverage/', 'scripts/agent-eval/results/', 'scripts/agent-eval/runs/'] },
+  { ignores: ['node_modules/', 'coverage/', 'dist/', 'packages/pypi/promptel/_dist/', 'packages/pypi/dist/', 'scripts/agent-eval/results/', 'scripts/agent-eval/runs/'] },
   js.configs.recommended,
   {
     languageOptions: {

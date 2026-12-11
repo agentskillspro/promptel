@@ -1,57 +1,282 @@
 name: release
 
+# Push a tag `vX.Y.Z` (matching package.json) to:
+#   1. run the tests,
+#   2. build every package from one standalone bundle: the npm tarballs, the
+#      PyPI wheel + sdist, the release tarball, the Docker image, the Homebrew
+#      formula, the Scoop manifest and the AUR PKGBUILD, and smoke-test them,
+#   3. attach the tarball, the Python packages and SHA256SUMS to the GitHub
+#      release (a draft, or the release you created by hand to tick "Publish
+#      this Action to the GitHub Marketplace"; assets are added to that one),
+#   4. publish what is configured, skipping the rest with a notice:
+#        npm       secret NPM_TOKEN
+#        PyPI      trusted publishing (environment `pypi`), repo variable PYPI_PUBLISH=true
+#        ghcr.io   GITHUB_TOKEN (always)
+#   5. publish the GitHub release and move the `v0` tag GitHub Action users pin,
+#   6. update agentskillspro/homebrew-tap and agentskillspro/scoop-bucket
+#      (secret PACKAGE_MANAGERS_TOKEN: fine-grained, those two repos, Contents
+#      read & write) and the AUR package (secret AUR_SSH_KEY).
+#
+# Dry run: Actions -> release -> Run workflow builds and checks everything and
+# publishes nothing. Re-running a release is safe: versions already on a
+# registry are skipped and the tap/bucket are only committed when they change.
+
 on:
   push:
-    tags: ["v*"]
+    # Full versions only: moving the floating `v0` tag must not start a release.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
-  release:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: "Preflight: tag, package.json and the alias package agree"
+        run: |
+          pkg=$(node -p "require('./package.json').version")
+          alias=$(node -p "require('./packages/promptel-alias/package.json').version")
+          test "$pkg" = "$alias" || { echo "::error::packages/promptel-alias is $alias, package.json is $pkg"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            tag="${GITHUB_REF_NAME#v}"
+            test "$tag" = "$pkg" || { echo "::error::tag v$tag does not match package.json $pkg"; exit 1; }
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+          case "$pkg" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
+          echo "version=$pkg" >> "$GITHUB_OUTPUT"
+
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
-      - name: "Preflight: tag, package.json and the alias package agree"
-        run: |
-          tag="${GITHUB_REF_NAME#v}"
-          pkg=$(node -p "require('./package.json').version")
-          alias=$(node -p "require('./packages/promptel-alias/package.json').version")
-          echo "tag=$tag package=$pkg alias=$alias"
-          test "$tag" = "$pkg" && test "$tag" = "$alias"
+          cache: npm
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      # npm publishing runs only when an NPM_TOKEN secret is configured; the GitHub
-      # release (which the Marketplace listing of the action hangs off) is created either way.
-      - name: Publish @agentskillspro/promptel
-        if: env.NODE_AUTH_TOKEN != ''
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - name: Publish the promptel alias
-        if: env.NODE_AUTH_TOKEN != ''
-        working-directory: packages/promptel-alias
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - name: Note that npm publishing was skipped
-        if: env.NODE_AUTH_TOKEN == ''
-        run: echo "::warning title=npm::NPM_TOKEN is not set, so nothing was published to npm"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - name: GitHub release with the changelog entry
+
+  build:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: Build every package
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          python -m pip install --quiet build
+          node scripts/build-dist.mjs
+          node scripts/build-pypi.mjs
+          node scripts/render-packages.mjs
+          mkdir -p release npm
+          cp "dist/promptel-$VERSION.tgz" dist/pypi/* release/
+          npm pack --pack-destination npm
+          (cd packages/promptel-alias && npm pack --pack-destination ../../npm)
+          (cd release && sha256sum * > SHA256SUMS)
+          cat release/SHA256SUMS
+      - name: Smoke-test the wheel (no Node on PATH) and the bundle
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet release/promptel-*.whl
+          env PATH=/tmp/venv/bin:/usr/bin:/bin promptel --version
+          env PATH=/tmp/venv/bin:/usr/bin:/bin promptel validate examples
+          "dist/promptel-$VERSION/bin/promptel" run examples/support_ticket.prompt --params @examples/support_ticket.params.json --model mock --json >/dev/null
+      - uses: actions/upload-artifact@v4
+        with: { name: release, path: release/ }
+      - uses: actions/upload-artifact@v4
+        with: { name: npm, path: npm/ }
+      - uses: actions/upload-artifact@v4
+        with: { name: manifests, path: dist/packages/, include-hidden-files: true }
+      - uses: actions/upload-artifact@v4
+        with: { name: bundle, path: "dist/promptel-${{ needs.version.outputs.version }}/" }
+
+  github-release:
+    needs: [version, build]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: release, path: release }
+      - name: Create a draft release, or add the assets to the existing one
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[?"v {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
-      - name: "Move the v0 tag (for uses: agentskillspro/promptel@v0)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+          else
+            awk -v v="$VERSION" '$0 ~ "^## \\[?"v {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
+            gh release create "$TAG" --draft --title "promptel $VERSION" --notes-file notes.md release/* \
+              $([ "${{ needs.version.outputs.prerelease }}" = true ] && echo --prerelease)
+          fi
+
+  npm:
+    needs: [version, build, github-release]
+    if: needs.version.outputs.publish == 'true' && needs.version.outputs.prerelease != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with: { name: npm, path: npm }
+      - name: Publish @agentskillspro/promptel and the promptel alias
         run: |
-          git tag -f v0
-          git push -f origin v0
+          if [ -z "$NODE_AUTH_TOKEN" ]; then echo "::notice title=npm::NPM_TOKEN is not set; skipped npm"; exit 0; fi
+          publish() { # name tarball
+            if npm view "$1@$VERSION" version >/dev/null 2>&1; then echo "$1@$VERSION is already on npm"; return; fi
+            npm publish "$2" --access public --provenance
+          }
+          publish @agentskillspro/promptel npm/agentskillspro-promptel-$VERSION.tgz
+          publish promptel npm/promptel-$VERSION.tgz
+
+  pypi:
+    needs: [version, build, github-release]
+    if: needs.version.outputs.publish == 'true' && needs.version.outputs.prerelease != 'true' && vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    # Trusted publishing: PyPI trusts this workflow + environment, no token.
+    environment:
+      name: pypi
+      url: https://pypi.org/project/promptel/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: release, path: release }
+      - run: mkdir -p wheels && cp release/promptel-*.whl release/promptel-*.tar.gz wheels/ && rm -f wheels/promptel-${{ needs.version.outputs.version }}.tgz
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: wheels/
+          skip-existing: true
+
+  docker:
+    needs: [version, build, github-release]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: bundle, path: "ctx/promptel-${{ needs.version.outputs.version }}" }
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and push ghcr.io/agentskillspro/promptel (amd64, arm64)
+        run: |
+          chmod +x "ctx/promptel-$VERSION/bin/promptel"
+          tags="-t ghcr.io/agentskillspro/promptel:$VERSION"
+          if [ "${{ needs.version.outputs.prerelease }}" != true ]; then
+            tags="$tags -t ghcr.io/agentskillspro/promptel:${VERSION%.*} -t ghcr.io/agentskillspro/promptel:latest"
+          fi
+          docker buildx build --platform linux/amd64,linux/arm64 -f packages/docker/Dockerfile \
+            --build-arg VERSION="$VERSION" $tags --push ctx/
+
+  publish-release:
+    needs: [version, github-release, npm, pypi, docker]
+    if: ${{ needs.version.outputs.publish == 'true' && !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the release (if it is still a draft)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then gh release edit "$TAG" --draft=false; fi
+      - name: "Move the floating major tag (uses: agentskillspro/promptel@v0)"
+        if: needs.version.outputs.prerelease != 'true'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          major="v${VERSION%%.*}"
+          git tag -f "$major" "v$VERSION^{commit}"
+          git push -f origin "refs/tags/$major"
+
+  package-managers:
+    needs: [version, publish-release]
+    if: ${{ needs.version.outputs.publish == 'true' && needs.version.outputs.prerelease != 'true' && !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: manifests, path: manifests }
+      - name: Update the Homebrew tap and the Scoop bucket
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TOKEN: ${{ secrets.PACKAGE_MANAGERS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then echo "::notice title=package managers::PACKAGE_MANAGERS_TOKEN is not set; skipped Homebrew and Scoop"; exit 0; fi
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          update() { # <owner/repo> <file>
+            local repo=$1 file=$2 dir
+            dir=$(mktemp -d)
+            git -c http.extraheader="$auth" clone -q --depth 1 "https://github.com/$repo.git" "$dir"
+            mkdir -p "$dir/$(dirname "$file")"
+            cp "manifests/$file" "$dir/$file"
+            git -C "$dir" add "$file"
+            if git -C "$dir" diff --cached --quiet; then echo "$repo already has promptel $VERSION"; return; fi
+            git -C "$dir" -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "promptel $VERSION"
+            git -C "$dir" -c http.extraheader="$auth" push -q origin HEAD
+            echo "$repo updated to promptel $VERSION"
+          }
+          update agentskillspro/homebrew-tap homebrew/Formula/promptel.rb
+          update agentskillspro/scoop-bucket scoop/bucket/promptel.json
+      - name: Update the AUR package
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$AUR_SSH_KEY" ]; then echo "::notice title=AUR::AUR_SSH_KEY is not set; skipped the AUR"; exit 0; fi
+          mkdir -p ~/.ssh && printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
+          git clone -q ssh://aur@aur.archlinux.org/promptel.git aur
+          cp manifests/aur/PKGBUILD manifests/aur/.SRCINFO aur/
+          cd aur && git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then echo "AUR already has promptel $VERSION"; exit 0; fi
+          git -c user.name="AgentSkillsPro" -c user.email="contact@agentskillspro.com" commit -q -m "promptel $VERSION"
+          git push -q origin HEAD:master

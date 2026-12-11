@@ -1,0 +1,5 @@
+promptel/_dist/
+README.md
+LICENSE
+dist/
+*.egg-info/
