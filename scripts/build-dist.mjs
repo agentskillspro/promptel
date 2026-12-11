@@ -81,7 +81,8 @@ const tgz = path.join(OUT, `${NAME}.tgz`);
 const size = (p) => `${(fs.statSync(p).size / 1024).toFixed(0)} KB`;
 let gnuTar;
 try {
-  gnuTar = /GNU tar/.test(execFileSync('tar', ['--version'], { encoding: 'utf8' }));
+  // Windows ships Git's GNU tar, but it reads "D:\\..." as a remote host: releases are built on Linux.
+  gnuTar = process.platform !== 'win32' && /GNU tar/.test(execFileSync('tar', ['--version'], { encoding: 'utf8' }));
 } catch {
   gnuTar = false;
 }
