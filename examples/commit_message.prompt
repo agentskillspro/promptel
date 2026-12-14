@@ -1,0 +1,30 @@
+prompt CommitMessage {
+  meta {
+    title: "Conventional commit message";
+    description: "Turns a change summary into a concise conventional commit message.";
+    useWhen: "the user describes a code change and asks for a commit message";
+    version: "1.0.0";
+    tags: ["git", "commit"];
+  }
+
+  params {
+    /// A short summary of the code change.
+    changeSummary: string;
+  }
+
+  body {
+    text`
+      Write one concise Conventional Commit subject for this change.
+      Use a valid type and an imperative subject. Return only the message,
+      with no Markdown or explanation.
+
+      ${params.changeSummary}
+    `;
+  }
+
+  constraints {
+    model: "anthropic/claude-sonnet-5-5";
+    maxTokens: 300;
+    stop: ["END"];
+  }
+}
