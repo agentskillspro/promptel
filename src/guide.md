@@ -274,6 +274,8 @@ Unknown params are an error (`PT303`), so typos are caught.
 | OpenAI | `openai/gpt-5-mini` | `OPENAI_API_KEY` | `gpt-5-mini` |
 | Groq | `groq/llama-3.3-70b-versatile` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
 | OpenRouter | `openrouter/<vendor>/<model>` | `OPENROUTER_API_KEY` | `anthropic/claude-sonnet-5-5` |
+| Mistral | `mistral/mistral-small-latest` | `MISTRAL_API_KEY` | `mistral-small-latest` |
+| DeepSeek | `deepseek/deepseek-chat` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
 | Ollama | `ollama/llama3.3` | none | `llama3.3` |
 | Any OpenAI-compatible API | `openai-compatible/<model>` with `--base-url` | `PROMPTEL_API_KEY` | |
 | Offline mock | `mock` | none | |
