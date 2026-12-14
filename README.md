@@ -190,7 +190,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 - [Getting started](https://promptel.agentskillspro.com/docs/getting-started/)
 - [The guide](https://promptel.agentskillspro.com/docs/guide/): language, commands, JSON output, error codes (also `promptel guide`)
 - [CLI reference](docs/cli.md) and [error codes](docs/errors.md)
-- [Examples](examples/): support triage, math, story outlines, function docs, invoice extraction
+- [Examples](examples/): support triage, math, story outlines, function docs, invoice extraction, and conventional commit messages
 
 ## Development
 

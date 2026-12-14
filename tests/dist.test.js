@@ -31,7 +31,7 @@ test('the bundled CLI works like the source CLI', { skip: process.platform === '
   assert.equal(run(['--version']).stdout.trim(), VERSION);
   const v = run(['validate', '.', '--json']);
   assert.equal(v.status, 0);
-  assert.equal(JSON.parse(v.stdout).data.summary.ok, 6);
+  assert.equal(JSON.parse(v.stdout).data.summary.ok, 7);
   const r = JSON.parse(run(['run', 'support_ticket.prompt', '--params', '@support_ticket.params.json', '--model', 'mock', '--json']).stdout);
   assert.equal(r.data.output.priority, 'low');
   assert.match(run(['guide']).stdout, /^# promptel guide/, 'bundled guide is found');

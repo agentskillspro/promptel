@@ -11,6 +11,7 @@ Claude Agent Skill scoring 100 under pruf's rules.
 | [creative_writer.prompt](creative_writer.prompt) | An expert persona in `context`, a list of objects in the output schema |
 | [doc_generator.prompt](doc_generator.prompt) | `fewShot` examples, a fenced code block inside a text block, Markdown output |
 | [invoice_extractor.prompt.yml](invoice_extractor.prompt.yml) | Structured extraction in YAML: optional fields, a list of objects |
+| [commit_message.prompt](commit_message.prompt) | `constraints` and plain-text output (the default); `run --dry-run` shows which settings are sent or dropped with `PT801` |
 
 Try one:
 

@@ -65,8 +65,8 @@ test('0.3 invocations get the exact replacement command', async () => {
 
 test('validate: files, directories, exit codes, github format, strict', async () => {
   const ok = envelopeOk(await cli(['validate', EXAMPLES, '--json']));
-  assert.equal(ok.data.summary.files, 6);
-  assert.equal(ok.data.summary.ok, 6);
+  assert.equal(ok.data.summary.files, 7);
+  assert.equal(ok.data.summary.ok, 7);
   const dir = tmpdir();
   write(dir, 'good.prompt', MINIMAL);
   write(dir, 'bad.prompt', 'prompt Bad { body { text`${params.nope}`; } }');
@@ -347,7 +347,7 @@ test('internal errors are reported as PT000, not stack traces', async () => {
 test('the real binary runs', () => {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'bin/promptel.js'), 'validate', EXAMPLES, '--json'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(JSON.parse(r.stdout).data.summary.ok, 6);
+  assert.equal(JSON.parse(r.stdout).data.summary.ok, 7);
   const bad = spawnSync(process.execPath, [path.join(ROOT, 'bin/promptel.js'), 'render', 'nope.prompt'], { encoding: 'utf8' });
   assert.equal(bad.status, 2);
 });
