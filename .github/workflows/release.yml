@@ -242,7 +242,7 @@ jobs:
       - name: Update the Homebrew tap and the Scoop bucket
         env:
           VERSION: ${{ needs.version.outputs.version }}
-          TOKEN: ${{ secrets.PACKAGE_MANAGERS_TOKEN }}
+          TOKEN: ${{ (secrets.PACKAGE_REPOS_TOKEN || secrets.PACKAGE_MANAGERS_TOKEN) }}
         run: |
           set -euo pipefail
           if [ -z "$TOKEN" ]; then echo "::notice title=package managers::PACKAGE_MANAGERS_TOKEN is not set; skipped Homebrew and Scoop"; exit 0; fi
@@ -267,7 +267,7 @@ jobs:
       - name: Update the AUR package
         env:
           VERSION: ${{ needs.version.outputs.version }}
-          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           if [ -z "$AUR_SSH_KEY" ]; then echo "::notice title=AUR::AUR_SSH_KEY is not set; skipped the AUR"; exit 0; fi
