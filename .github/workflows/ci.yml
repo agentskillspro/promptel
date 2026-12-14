@@ -44,7 +44,7 @@ jobs:
             "dist/promptel-$v/bin/promptel" --version
             "dist/promptel-$v/bin/promptel" validate examples --json > out.json
           fi
-          node -e "const j=require('./out.json'); if (!j.ok || j.data.summary.ok !== 6) process.exit(1)"
+          node -e "const j=require('./out.json'); const s=j.data.summary; if (!j.ok || s.files < 1 || s.ok !== s.files) process.exit(1)"
 
   package:
     runs-on: ubuntu-latest
@@ -107,7 +107,7 @@ jobs:
           v=$(node -p "require('./package.json').version")
           docker build -q -f packages/docker/Dockerfile --build-arg VERSION="$v" -t promptel:ci dist/
           docker run --rm promptel:ci --version
-          docker run --rm -v "$PWD/examples:/work:ro" promptel:ci validate . --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).data.summary.ok!==6)process.exit(1)})"
+          docker run --rm -v "$PWD/examples:/work:ro" promptel:ci validate . --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const m=JSON.parse(s).data.summary;if(m.files<1||m.ok!==m.files)process.exit(1)})"
       - name: Homebrew formula (install, test, strict audit)
         run: |
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
