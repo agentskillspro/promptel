@@ -142,6 +142,14 @@ test('render: params from --set, --params, @file, stdin, --stdin-param', async (
   assert.deepEqual(await codes(['render', 'p.prompt', '--params', '{bad']), ['PT003']);
   assert.deepEqual(await codes(['render', 'p.prompt', '--params', '[1]']), ['PT003']);
   assert.deepEqual(await codes(['render', 'p.prompt', '--params', '@missing.json']), ['PT003']);
+  const missingParams = await cli(['render', 'p.prompt', '--params', '@missing.json', '--json'], { cwd: dir });
+  assert.equal(missingParams.code, 2);
+  assert.match(missingParams.json.errors[0].message, /no such file: missing\.json/);
+  assert.match(missingParams.json.errors[0].hint, /looked for .*missing\.json/);
+  const dirParams = await cli(['render', 'p.prompt', '--params', '@.', '--json'], { cwd: dir });
+  assert.equal(dirParams.code, 2);
+  assert.equal(dirParams.json.errors[0].code, 'PT003');
+  assert.match(dirParams.json.errors[0].message, /is not a regular file/);
   assert.deepEqual(await codes(['render', 'p.prompt', '--stdin-param', 'zz'], { stdin: 'x' }), ['PT303']);
   assert.deepEqual(await codes(['render', 'p.prompt', '--set', 'a=x', '--stdin-param', 'n'], { stdin: 'x' }), ['PT302']);
   assert.deepEqual(await codes(['render', '.']), ['PT001']);

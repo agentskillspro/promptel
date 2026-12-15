@@ -18,12 +18,22 @@ export function readBounded(abs, { label = abs, max = MAX_FILE_BYTES, code = 'PT
   let st;
   try {
     st = fs.statSync(abs);
-  } catch {
+  } catch (e) {
+    if (e?.code === 'EACCES' || e?.code === 'EPERM') {
+      throw new PromptelError(diag(code, `permission denied: ${label}`));
+    }
     throw new PromptelError(diag(code, `no such file: ${label}`));
   }
   if (!st.isFile()) throw new PromptelError(diag(code, `${label} is not a regular file`));
   if (st.size > max) throw new PromptelError(diag('PT008', `${label} is ${st.size} bytes; the limit is ${max} bytes`));
-  return fs.readFileSync(abs, 'utf8');
+  try {
+    return fs.readFileSync(abs, 'utf8');
+  } catch (e) {
+    if (e?.code === 'EACCES' || e?.code === 'EPERM') {
+      throw new PromptelError(diag(code, `permission denied: ${label}`));
+    }
+    throw e;
+  }
 }
 
 export function readPromptFile(p, cwd) {
