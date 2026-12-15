@@ -45,6 +45,10 @@ test('target resolution order and errors', () => {
   assert.equal(resolveTarget({ model: 'mock' }, ast, env).provider, 'mock');
   assert.equal(resolveTarget({}, ast, env).model, 'gpt-x');
   assert.equal(resolveTarget({}, { constraints: {} }, { ...env, PROMPTEL_MODEL: 'groq/llama', GROQ_API_KEY: 'g' }).provider, 'groq');
+  assert.equal(resolveTarget({}, { constraints: {} }, { ...env, PROMPTEL_MODEL: 'mistral/mistral-small-latest', MISTRAL_API_KEY: 'm' }).provider, 'mistral');
+  assert.equal(resolveTarget({}, { constraints: {} }, { ...env, PROMPTEL_MODEL: 'deepseek/deepseek-chat', DEEPSEEK_API_KEY: 'd' }).provider, 'deepseek');
+  assert.throws(() => resolveTarget({ model: 'mistral/mistral-small-latest' }, null, {}), (e) => e instanceof PromptelError && e.code === 'PT401' && JSON.stringify(e).includes('MISTRAL_API_KEY'));
+  assert.throws(() => resolveTarget({ model: 'deepseek/deepseek-chat' }, null, {}), (e) => e instanceof PromptelError && e.code === 'PT401' && JSON.stringify(e).includes('DEEPSEEK_API_KEY'));
   assert.equal(resolveTarget({}, { constraints: {} }, { OPENAI_API_KEY: 'k', PROMPTEL_PROVIDER: 'openai' }).model, 'gpt-5-mini');
   assert.equal(resolveTarget({}, { constraints: {} }, { OPENAI_API_KEY: 'k' }).provider, 'openai', 'first provider with a key');
   assert.equal(resolveTarget({ provider: 'anthropic', model: 'anthropic/claude-haiku-4-5' }, null, env).model, 'claude-haiku-4-5');
