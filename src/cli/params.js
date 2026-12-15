@@ -35,12 +35,19 @@ export async function collectParams(ast, opts, io) {
     let raw = opts.params;
     if (raw === '-') raw = await readStdin(io);
     else if (raw.startsWith('@')) {
-      const file = path.resolve(io.cwd, raw.slice(1));
+      const name = raw.slice(1);
+      const file = path.resolve(io.cwd, name);
       try {
-        raw = readBounded(file, { label: raw.slice(1), max: MAX_STDIN_BYTES });
+        raw = readBounded(file, { label: name, max: MAX_STDIN_BYTES, code: 'PT003' });
       } catch (e) {
-        if (e instanceof PromptelError && e.code === 'PT008') throw e;
-        throw bad(`cannot read params file ${raw.slice(1)}`);
+        if (e instanceof PromptelError) {
+          if (e.code === 'PT008') throw e;
+          if (e.message.includes('no such file:')) {
+            throw bad(`no such file: ${name}`, `looked for ${file}`);
+          }
+          throw e;
+        }
+        throw bad(`cannot read params file ${name}`);
       }
     }
     try {
