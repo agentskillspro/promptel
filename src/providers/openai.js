@@ -123,6 +123,7 @@ export const openaiFamily = [
   family({ name: 'openrouter', keyEnvs: ['OPENROUTER_API_KEY'], defaultModel: 'anthropic/claude-sonnet-5-5', baseURL: 'https://openrouter.ai/api/v1' }),
   family({ name: 'mistral', keyEnvs: ['MISTRAL_API_KEY'], defaultModel: 'mistral-small-latest', baseURL: 'https://api.mistral.ai/v1' }),
   family({ name: 'deepseek', keyEnvs: ['DEEPSEEK_API_KEY'], defaultModel: 'deepseek-chat', baseURL: 'https://api.deepseek.com' }),
+  family({ name: 'gemini', keyEnvs: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'], defaultModel: 'gemini-2.5-flash', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/' }),
   family({ name: 'ollama', keyEnvs: [], defaultModel: 'llama3.3', baseURL: 'http://localhost:11434/v1', needsKey: false }),
   family({ name: 'openai-compatible', keyEnvs: ['PROMPTEL_API_KEY'], defaultModel: 'default', needsKey: false }),
 ];

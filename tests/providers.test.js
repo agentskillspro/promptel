@@ -49,6 +49,7 @@ test('target resolution order and errors', () => {
   assert.equal(resolveTarget({}, { constraints: {} }, { ...env, PROMPTEL_MODEL: 'deepseek/deepseek-chat', DEEPSEEK_API_KEY: 'd' }).provider, 'deepseek');
   assert.throws(() => resolveTarget({ model: 'mistral/mistral-small-latest' }, null, {}), (e) => e instanceof PromptelError && e.code === 'PT401' && JSON.stringify(e).includes('MISTRAL_API_KEY'));
   assert.throws(() => resolveTarget({ model: 'deepseek/deepseek-chat' }, null, {}), (e) => e instanceof PromptelError && e.code === 'PT401' && JSON.stringify(e).includes('DEEPSEEK_API_KEY'));
+  assert.equal(resolveTarget({}, { constraints: {} }, { ...env, PROMPTEL_MODEL: 'gemini/gemini-2.5-flash', GEMINI_API_KEY: 'gm' }).provider, 'gemini');
   assert.equal(resolveTarget({}, { constraints: {} }, { OPENAI_API_KEY: 'k', PROMPTEL_PROVIDER: 'openai' }).model, 'gpt-5-mini');
   assert.equal(resolveTarget({}, { constraints: {} }, { OPENAI_API_KEY: 'k' }).provider, 'openai', 'first provider with a key');
   assert.equal(resolveTarget({ provider: 'anthropic', model: 'anthropic/claude-haiku-4-5' }, null, env).model, 'claude-haiku-4-5');
@@ -114,6 +115,11 @@ test('openai family request shapes', () => {
   assert.match(g.body.messages[0].content, /JSON Schema/);
   assert.equal(g.host, 'api.groq.com');
   assert.ok(g.warnings.some((w) => w.code === 'PT801'));
+  const gm = prepareOpenAI(req, 'gemini-2.5-flash', { provider: 'gemini', defaultBase: 'https://generativelanguage.googleapis.com/v1beta/openai/' });
+  assert.equal(gm.host, 'generativelanguage.googleapis.com');
+  assert.equal(gm.body.model, 'gemini-2.5-flash');
+  assert.equal(gm.body.response_format.type, 'json_object');
+  assert.ok(gm.warnings.some((w) => w.code === 'PT801'));
 });
 
 test('run with anthropic: parses JSON output and validates it', async () => {
