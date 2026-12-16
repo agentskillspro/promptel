@@ -1,0 +1,212 @@
+1:1 "// Ported from the 0.3 example: the hooks section is gone (post-process the" comment.line.double-slash.promptel
+2:1 "// --json output in your own code), and the step count is an integer." comment.line.double-slash.promptel
+3:1 "prompt" keyword.declaration.promptel
+3:8 "MathProblemSolver" entity.name.type.promptel
+3:26 "{" punctuation.separator.promptel
+4:3 "meta" keyword.control.section.promptel
+4:8 "{" punctuation.separator.promptel
+5:5 "title" variable.other.member.promptel
+5:10 ":" punctuation.separator.promptel
+5:12 "\"" string.quoted.double.promptel
+5:13 "Math problem solver" string.quoted.double.promptel
+5:32 "\"" string.quoted.double.promptel
+5:33 ";" punctuation.separator.promptel
+6:5 "description" variable.other.member.promptel
+6:16 ":" punctuation.separator.promptel
+6:18 "\"" string.quoted.double.promptel
+6:19 "Solves a math problem step by step and checks the answer." string.quoted.double.promptel
+6:76 "\"" string.quoted.double.promptel
+6:77 ";" punctuation.separator.promptel
+7:5 "useWhen" variable.other.member.promptel
+7:12 ":" punctuation.separator.promptel
+7:14 "\"" string.quoted.double.promptel
+7:15 "the user asks to solve, explain or check a math problem" string.quoted.double.promptel
+7:70 "\"" string.quoted.double.promptel
+7:71 ";" punctuation.separator.promptel
+8:5 "version" variable.other.member.promptel
+8:12 ":" punctuation.separator.promptel
+8:14 "\"" string.quoted.double.promptel
+8:15 "1.1.0" string.quoted.double.promptel
+8:20 "\"" string.quoted.double.promptel
+8:21 ";" punctuation.separator.promptel
+9:3 "}" punctuation.separator.promptel
+11:3 "context" keyword.control.section.promptel
+11:11 "{" punctuation.separator.promptel
+12:5 "role" variable.other.member.promptel
+12:9 ":" punctuation.separator.promptel
+12:11 "\"" string.quoted.double.promptel
+12:12 "You are an expert mathematician." string.quoted.double.promptel
+12:44 "\"" string.quoted.double.promptel
+12:45 ";" punctuation.separator.promptel
+13:5 "background" variable.other.member.promptel
+13:15 ":" punctuation.separator.promptel
+13:17 "\"" string.quoted.double.promptel
+13:18 "You know algebra, calculus and problem-solving strategies, and you show your work." string.quoted.double.promptel
+13:100 "\"" string.quoted.double.promptel
+13:101 ";" punctuation.separator.promptel
+14:3 "}" punctuation.separator.promptel
+16:3 "params" meta.section.params.promptel keyword.control.section.promptel
+16:10 "{" meta.section.params.promptel punctuation.section.block.begin.promptel
+17:5 "/// The problem, in words or notation." meta.section.params.promptel comment.line.documentation.promptel
+18:5 "problem" meta.section.params.promptel variable.parameter.promptel
+18:12 ":" meta.section.params.promptel punctuation.separator.promptel
+18:14 "string" meta.section.params.promptel storage.type.promptel
+18:20 ";" meta.section.params.promptel punctuation.separator.promptel
+19:5 "difficulty" meta.section.params.promptel variable.parameter.promptel
+19:15 ":" meta.section.params.promptel punctuation.separator.promptel
+19:17 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:18 "easy" meta.section.params.promptel string.quoted.double.promptel
+19:22 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:24 "|" meta.section.params.promptel keyword.operator.promptel
+19:26 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:27 "medium" meta.section.params.promptel string.quoted.double.promptel
+19:33 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:35 "|" meta.section.params.promptel keyword.operator.promptel
+19:37 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:38 "hard" meta.section.params.promptel string.quoted.double.promptel
+19:42 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:44 "=" meta.section.params.promptel keyword.operator.promptel
+19:46 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:47 "medium" meta.section.params.promptel string.quoted.double.promptel
+19:53 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:54 ";" meta.section.params.promptel punctuation.separator.promptel
+20:5 "/// Roughly how many steps the solution should take." meta.section.params.promptel comment.line.documentation.promptel
+21:5 "steps" meta.section.params.promptel variable.parameter.promptel
+21:10 "?" meta.section.params.promptel keyword.operator.promptel
+21:11 ":" meta.section.params.promptel punctuation.separator.promptel
+21:13 "integer" meta.section.params.promptel storage.type.promptel
+21:20 ";" meta.section.params.promptel punctuation.separator.promptel
+22:3 "}" meta.section.params.promptel punctuation.section.block.end.promptel
+24:3 "body" keyword.control.section.promptel
+24:8 "{" punctuation.separator.promptel
+25:5 "text" keyword.other.text.promptel
+25:9 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+26:1 "      Solve this " string.quoted.other.multiline.promptel
+26:18 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+26:20 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+26:26 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+26:27 "difficulty" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+26:37 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+26:38 " math problem:" string.quoted.other.multiline.promptel
+28:7 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+28:9 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+28:15 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+28:16 "problem" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+28:23 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+29:5 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+29:6 ";" punctuation.separator.promptel
+30:5 "technique" keyword.other.technique.promptel
+30:15 "{" punctuation.separator.promptel
+31:7 "chainOfThought" keyword.other.technique.promptel
+31:22 "{" punctuation.separator.promptel
+32:9 "step" keyword.other.technique.promptel
+32:13 "(" punctuation.separator.promptel
+32:14 "\"" string.quoted.double.promptel
+32:15 "Understand the problem" string.quoted.double.promptel
+32:37 "\"" string.quoted.double.promptel
+32:38 ")" punctuation.separator.promptel
+32:40 "{" punctuation.separator.promptel
+33:11 "text" keyword.other.text.promptel
+33:15 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+33:16 "State what we are solving for and list the information given." string.quoted.other.multiline.promptel
+33:77 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+33:78 ";" punctuation.separator.promptel
+34:9 "}" punctuation.separator.promptel
+35:9 "step" keyword.other.technique.promptel
+35:13 "(" punctuation.separator.promptel
+35:14 "\"" string.quoted.double.promptel
+35:15 "Devise a plan" string.quoted.double.promptel
+35:28 "\"" string.quoted.double.promptel
+35:29 ")" punctuation.separator.promptel
+35:31 "{" punctuation.separator.promptel
+36:11 "text" keyword.other.text.promptel
+36:15 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+36:16 "Name the concepts or formulas the solution needs." string.quoted.other.multiline.promptel
+36:65 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+36:66 ";" punctuation.separator.promptel
+37:9 "}" punctuation.separator.promptel
+38:9 "step" keyword.other.technique.promptel
+38:13 "(" punctuation.separator.promptel
+38:14 "\"" string.quoted.double.promptel
+38:15 "Carry out the plan" string.quoted.double.promptel
+38:33 "\"" string.quoted.double.promptel
+38:34 ")" punctuation.separator.promptel
+38:36 "{" punctuation.separator.promptel
+39:11 "text" keyword.other.text.promptel
+39:15 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+39:16 "Work through the solution, showing each step." string.quoted.other.multiline.promptel
+39:61 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+39:62 ";" punctuation.separator.promptel
+40:11 "if" meta.control.promptel keyword.control.promptel
+40:14 "(" meta.control.promptel punctuation.section.group.begin.promptel
+40:15 "params" meta.control.promptel variable.other.promptel
+40:21 "." meta.control.promptel punctuation.accessor.promptel
+40:22 "steps" meta.control.promptel variable.other.member.promptel
+40:27 ")" meta.control.promptel punctuation.section.group.end.promptel
+40:29 "{" punctuation.separator.promptel
+41:13 "text" keyword.other.text.promptel
+41:17 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+41:18 "Aim for about " string.quoted.other.multiline.promptel
+41:32 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+41:34 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+41:40 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+41:41 "steps" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+41:46 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+41:47 " steps." string.quoted.other.multiline.promptel
+41:54 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+41:55 ";" punctuation.separator.promptel
+42:11 "}" punctuation.separator.promptel
+43:9 "}" punctuation.separator.promptel
+44:9 "step" keyword.other.technique.promptel
+44:13 "(" punctuation.separator.promptel
+44:14 "\"" string.quoted.double.promptel
+44:15 "Check the answer" string.quoted.double.promptel
+44:31 "\"" string.quoted.double.promptel
+44:32 ")" punctuation.separator.promptel
+44:34 "{" punctuation.separator.promptel
+45:11 "text" keyword.other.text.promptel
+45:15 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+45:16 "Verify the result a second way, or by substituting it back." string.quoted.other.multiline.promptel
+45:75 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+45:76 ";" punctuation.separator.promptel
+46:9 "}" punctuation.separator.promptel
+47:7 "}" punctuation.separator.promptel
+48:5 "}" punctuation.separator.promptel
+49:3 "}" punctuation.separator.promptel
+51:3 "constraints" keyword.control.section.promptel
+51:15 "{" punctuation.separator.promptel
+52:5 "maxTokens" variable.other.member.promptel
+52:14 ":" punctuation.separator.promptel
+52:16 "2000" constant.numeric.promptel
+52:20 ";" punctuation.separator.promptel
+53:3 "}" punctuation.separator.promptel
+55:3 "output" keyword.control.section.promptel
+55:10 "{" punctuation.separator.promptel
+56:5 "format" variable.other.member.promptel
+56:11 ":" punctuation.separator.promptel
+56:13 "\"" string.quoted.double.promptel
+56:14 "json" string.quoted.double.promptel
+56:18 "\"" string.quoted.double.promptel
+56:19 ";" punctuation.separator.promptel
+57:5 "schema" variable.other.member.promptel
+57:11 ":" punctuation.separator.promptel
+57:13 "{" punctuation.separator.promptel
+58:7 "solution" variable.other.member.promptel
+58:15 ":" punctuation.separator.promptel
+58:17 "string" storage.type.promptel
+58:23 "," punctuation.separator.promptel
+59:7 "steps" variable.other.member.promptel
+59:12 ":" punctuation.separator.promptel
+59:14 "string" storage.type.promptel
+59:20 "[" punctuation.separator.promptel
+59:21 "]" punctuation.separator.promptel
+59:22 "," punctuation.separator.promptel
+60:7 "/// How the answer was checked." comment.line.documentation.promptel
+61:7 "verification" variable.other.member.promptel
+61:19 ":" punctuation.separator.promptel
+61:21 "string" storage.type.promptel
+61:27 "," punctuation.separator.promptel
+62:5 "}" punctuation.separator.promptel
+62:6 ";" punctuation.separator.promptel
+63:3 "}" punctuation.separator.promptel
+64:1 "}" punctuation.separator.promptel

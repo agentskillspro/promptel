@@ -27,6 +27,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run test:grammar
       - run: npm test
         if: matrix.os == 'ubuntu-latest'
       - run: npm run test:quick

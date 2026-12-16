@@ -1,0 +1,213 @@
+1:1 "// Flagship example: summarize a support ticket into structured triage data." comment.line.double-slash.promptel
+2:1 "prompt" keyword.declaration.promptel
+2:8 "TicketTriage" entity.name.type.promptel
+2:21 "{" punctuation.separator.promptel
+3:3 "meta" keyword.control.section.promptel
+3:8 "{" punctuation.separator.promptel
+4:5 "title" variable.other.member.promptel
+4:10 ":" punctuation.separator.promptel
+4:12 "\"" string.quoted.double.promptel
+4:13 "Support ticket triage" string.quoted.double.promptel
+4:34 "\"" string.quoted.double.promptel
+4:35 ";" punctuation.separator.promptel
+5:5 "description" variable.other.member.promptel
+5:16 ":" punctuation.separator.promptel
+5:18 "\"" string.quoted.double.promptel
+5:19 "Summarizes a customer support ticket and suggests a priority and next action." string.quoted.double.promptel
+5:96 "\"" string.quoted.double.promptel
+5:97 ";" punctuation.separator.promptel
+6:5 "useWhen" variable.other.member.promptel
+6:12 ":" punctuation.separator.promptel
+6:14 "\"" string.quoted.double.promptel
+6:15 "the user pastes a customer support ticket or email and asks for a summary, priority or triage" string.quoted.double.promptel
+6:108 "\"" string.quoted.double.promptel
+6:109 ";" punctuation.separator.promptel
+7:5 "version" variable.other.member.promptel
+7:12 ":" punctuation.separator.promptel
+7:14 "\"" string.quoted.double.promptel
+7:15 "1.0.0" string.quoted.double.promptel
+7:20 "\"" string.quoted.double.promptel
+7:21 ";" punctuation.separator.promptel
+8:5 "tags" variable.other.member.promptel
+8:9 ":" punctuation.separator.promptel
+8:11 "[" punctuation.separator.promptel
+8:12 "\"" string.quoted.double.promptel
+8:13 "support" string.quoted.double.promptel
+8:20 "\"" string.quoted.double.promptel
+8:21 "," punctuation.separator.promptel
+8:23 "\"" string.quoted.double.promptel
+8:24 "triage" string.quoted.double.promptel
+8:30 "\"" string.quoted.double.promptel
+8:31 "]" punctuation.separator.promptel
+8:32 ";" punctuation.separator.promptel
+9:3 "}" punctuation.separator.promptel
+11:3 "context" keyword.control.section.promptel
+11:11 "{" punctuation.separator.promptel
+12:5 "role" variable.other.member.promptel
+12:9 ":" punctuation.separator.promptel
+12:11 "\"" string.quoted.double.promptel
+12:12 "You are a senior support engineer. You are concise and you never invent facts that are not in the ticket." string.quoted.double.promptel
+12:117 "\"" string.quoted.double.promptel
+12:118 ";" punctuation.separator.promptel
+13:3 "}" punctuation.separator.promptel
+15:3 "params" meta.section.params.promptel keyword.control.section.promptel
+15:10 "{" meta.section.params.promptel punctuation.section.block.begin.promptel
+16:5 "/// The full text of the ticket or customer email." meta.section.params.promptel comment.line.documentation.promptel
+17:5 "ticket" meta.section.params.promptel variable.parameter.promptel
+17:11 ":" meta.section.params.promptel punctuation.separator.promptel
+17:13 "string" meta.section.params.promptel storage.type.promptel
+17:19 ";" meta.section.params.promptel punctuation.separator.promptel
+18:5 "/// How urgent the customer says it is." meta.section.params.promptel comment.line.documentation.promptel
+19:5 "priority" meta.section.params.promptel variable.parameter.promptel
+19:13 ":" meta.section.params.promptel punctuation.separator.promptel
+19:15 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:16 "low" meta.section.params.promptel string.quoted.double.promptel
+19:19 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:21 "|" meta.section.params.promptel keyword.operator.promptel
+19:23 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:24 "medium" meta.section.params.promptel string.quoted.double.promptel
+19:30 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:32 "|" meta.section.params.promptel keyword.operator.promptel
+19:34 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:35 "high" meta.section.params.promptel string.quoted.double.promptel
+19:39 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:41 "=" meta.section.params.promptel keyword.operator.promptel
+19:43 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:44 "medium" meta.section.params.promptel string.quoted.double.promptel
+19:50 "\"" meta.section.params.promptel string.quoted.double.promptel
+19:51 ";" meta.section.params.promptel punctuation.separator.promptel
+20:5 "/// Product areas your team owns, used to route the ticket." meta.section.params.promptel comment.line.documentation.promptel
+21:5 "areas" meta.section.params.promptel variable.parameter.promptel
+21:10 "?" meta.section.params.promptel keyword.operator.promptel
+21:11 ":" meta.section.params.promptel punctuation.separator.promptel
+21:13 "string" meta.section.params.promptel storage.type.promptel
+21:19 "[" meta.section.params.promptel punctuation.separator.promptel
+21:20 "]" meta.section.params.promptel punctuation.separator.promptel
+21:21 ";" meta.section.params.promptel punctuation.separator.promptel
+22:3 "}" meta.section.params.promptel punctuation.section.block.end.promptel
+24:3 "body" keyword.control.section.promptel
+24:8 "{" punctuation.separator.promptel
+25:5 "text" keyword.other.text.promptel
+25:9 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+26:1 "      Summarize this support ticket for the on-call engineer:" string.quoted.other.multiline.promptel
+28:7 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+28:9 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+28:15 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+28:16 "ticket" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+28:22 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+29:5 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+29:6 ";" punctuation.separator.promptel
+30:5 "if" meta.control.promptel keyword.control.promptel
+30:8 "(" meta.control.promptel punctuation.section.group.begin.promptel
+30:9 "params" meta.control.promptel variable.other.promptel
+30:15 "." meta.control.promptel punctuation.accessor.promptel
+30:16 "priority" meta.control.promptel variable.other.member.promptel
+30:25 "==" meta.control.promptel keyword.operator.promptel
+30:28 "\"" meta.control.promptel string.quoted.double.promptel
+30:29 "high" meta.control.promptel string.quoted.double.promptel
+30:33 "\"" meta.control.promptel string.quoted.double.promptel
+30:34 ")" meta.control.promptel punctuation.section.group.end.promptel
+30:36 "{" punctuation.separator.promptel
+31:7 "text" keyword.other.text.promptel
+31:11 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+31:12 "The customer marked this as high priority. Lead with anything that blocks them." string.quoted.other.multiline.promptel
+31:91 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+31:92 ";" punctuation.separator.promptel
+32:5 "}" punctuation.separator.promptel
+32:7 "else" keyword.control.promptel
+32:12 "{" punctuation.separator.promptel
+33:7 "text" keyword.other.text.promptel
+33:11 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+33:12 "Triage it at " string.quoted.other.multiline.promptel
+33:25 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+33:27 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+33:33 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+33:34 "priority" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+33:42 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+33:43 " priority unless the ticket clearly says otherwise." string.quoted.other.multiline.promptel
+33:94 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+33:95 ";" punctuation.separator.promptel
+34:5 "}" punctuation.separator.promptel
+35:5 "if" meta.control.promptel keyword.control.promptel
+35:8 "(" meta.control.promptel punctuation.section.group.begin.promptel
+35:9 "params" meta.control.promptel variable.other.promptel
+35:15 "." meta.control.promptel punctuation.accessor.promptel
+35:16 "areas" meta.control.promptel variable.other.member.promptel
+35:21 ")" meta.control.promptel punctuation.section.group.end.promptel
+35:23 "{" punctuation.separator.promptel
+36:7 "text" keyword.other.text.promptel
+36:11 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+36:12 "Route it to one of these areas:" string.quoted.other.multiline.promptel
+36:43 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+36:44 ";" punctuation.separator.promptel
+37:7 "for" meta.control.promptel keyword.control.promptel
+37:11 "(" meta.control.promptel punctuation.section.group.begin.promptel
+37:12 "area" meta.control.promptel variable.other.promptel
+37:17 "of" meta.control.promptel keyword.control.promptel
+37:20 "params" meta.control.promptel variable.other.promptel
+37:26 "." meta.control.promptel punctuation.accessor.promptel
+37:27 "areas" meta.control.promptel variable.other.member.promptel
+37:32 ")" meta.control.promptel punctuation.section.group.end.promptel
+37:34 "{" punctuation.separator.promptel
+38:9 "text" keyword.other.text.promptel
+38:13 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+38:14 "- " string.quoted.other.multiline.promptel
+38:16 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+38:18 "area" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+38:22 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+38:23 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+38:24 ";" punctuation.separator.promptel
+39:7 "}" punctuation.separator.promptel
+40:5 "}" punctuation.separator.promptel
+41:3 "}" punctuation.separator.promptel
+43:3 "constraints" keyword.control.section.promptel
+43:15 "{" punctuation.separator.promptel
+44:5 "maxTokens" variable.other.member.promptel
+44:14 ":" punctuation.separator.promptel
+44:16 "1024" constant.numeric.promptel
+44:20 ";" punctuation.separator.promptel
+45:3 "}" punctuation.separator.promptel
+47:3 "output" keyword.control.section.promptel
+47:10 "{" punctuation.separator.promptel
+48:5 "format" variable.other.member.promptel
+48:11 ":" punctuation.separator.promptel
+48:13 "\"" string.quoted.double.promptel
+48:14 "json" string.quoted.double.promptel
+48:18 "\"" string.quoted.double.promptel
+48:19 ";" punctuation.separator.promptel
+49:5 "schema" variable.other.member.promptel
+49:11 ":" punctuation.separator.promptel
+49:13 "{" punctuation.separator.promptel
+50:7 "/// One or two sentences." comment.line.documentation.promptel
+51:7 "summary" variable.other.member.promptel
+51:14 ":" punctuation.separator.promptel
+51:16 "string" storage.type.promptel
+51:22 "," punctuation.separator.promptel
+52:7 "priority" variable.other.member.promptel
+52:15 ":" punctuation.separator.promptel
+52:17 "\"" string.quoted.double.promptel
+52:18 "low" string.quoted.double.promptel
+52:21 "\"" string.quoted.double.promptel
+52:23 "|" keyword.operator.promptel
+52:25 "\"" string.quoted.double.promptel
+52:26 "medium" string.quoted.double.promptel
+52:32 "\"" string.quoted.double.promptel
+52:34 "|" keyword.operator.promptel
+52:36 "\"" string.quoted.double.promptel
+52:37 "high" string.quoted.double.promptel
+52:41 "\"" string.quoted.double.promptel
+52:42 "," punctuation.separator.promptel
+53:7 "/// The single next action for the engineer." comment.line.documentation.promptel
+54:7 "nextAction" variable.other.member.promptel
+54:17 ":" punctuation.separator.promptel
+54:19 "string" storage.type.promptel
+54:25 "," punctuation.separator.promptel
+55:7 "area" variable.other.member.promptel
+55:11 "?" keyword.operator.promptel
+55:12 ":" punctuation.separator.promptel
+55:14 "string" storage.type.promptel
+55:20 "," punctuation.separator.promptel
+56:5 "}" punctuation.separator.promptel
+56:6 ";" punctuation.separator.promptel
+57:3 "}" punctuation.separator.promptel
+58:1 "}" punctuation.separator.promptel

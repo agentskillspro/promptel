@@ -1,0 +1,87 @@
+1:1 "prompt" keyword.declaration.promptel
+1:8 "CommitMessage" entity.name.type.promptel
+1:22 "{" punctuation.separator.promptel
+2:3 "meta" keyword.control.section.promptel
+2:8 "{" punctuation.separator.promptel
+3:5 "title" variable.other.member.promptel
+3:10 ":" punctuation.separator.promptel
+3:12 "\"" string.quoted.double.promptel
+3:13 "Conventional commit message" string.quoted.double.promptel
+3:40 "\"" string.quoted.double.promptel
+3:41 ";" punctuation.separator.promptel
+4:5 "description" variable.other.member.promptel
+4:16 ":" punctuation.separator.promptel
+4:18 "\"" string.quoted.double.promptel
+4:19 "Turns a change summary into a concise conventional commit message." string.quoted.double.promptel
+4:85 "\"" string.quoted.double.promptel
+4:86 ";" punctuation.separator.promptel
+5:5 "useWhen" variable.other.member.promptel
+5:12 ":" punctuation.separator.promptel
+5:14 "\"" string.quoted.double.promptel
+5:15 "the user describes a code change and asks for a commit message" string.quoted.double.promptel
+5:77 "\"" string.quoted.double.promptel
+5:78 ";" punctuation.separator.promptel
+6:5 "version" variable.other.member.promptel
+6:12 ":" punctuation.separator.promptel
+6:14 "\"" string.quoted.double.promptel
+6:15 "1.0.0" string.quoted.double.promptel
+6:20 "\"" string.quoted.double.promptel
+6:21 ";" punctuation.separator.promptel
+7:5 "tags" variable.other.member.promptel
+7:9 ":" punctuation.separator.promptel
+7:11 "[" punctuation.separator.promptel
+7:12 "\"" string.quoted.double.promptel
+7:13 "git" string.quoted.double.promptel
+7:16 "\"" string.quoted.double.promptel
+7:17 "," punctuation.separator.promptel
+7:19 "\"" string.quoted.double.promptel
+7:20 "commit" string.quoted.double.promptel
+7:26 "\"" string.quoted.double.promptel
+7:27 "]" punctuation.separator.promptel
+7:28 ";" punctuation.separator.promptel
+8:3 "}" punctuation.separator.promptel
+10:3 "params" meta.section.params.promptel keyword.control.section.promptel
+10:10 "{" meta.section.params.promptel punctuation.section.block.begin.promptel
+11:5 "/// A short summary of the code change." meta.section.params.promptel comment.line.documentation.promptel
+12:5 "changeSummary" meta.section.params.promptel variable.parameter.promptel
+12:18 ":" meta.section.params.promptel punctuation.separator.promptel
+12:20 "string" meta.section.params.promptel storage.type.promptel
+12:26 ";" meta.section.params.promptel punctuation.separator.promptel
+13:3 "}" meta.section.params.promptel punctuation.section.block.end.promptel
+15:3 "body" keyword.control.section.promptel
+15:8 "{" punctuation.separator.promptel
+16:5 "text" keyword.other.text.promptel
+16:9 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+17:1 "      Write one concise Conventional Commit subject for this change." string.quoted.other.multiline.promptel
+18:1 "      Use a valid type and an imperative subject. Return only the message," string.quoted.other.multiline.promptel
+19:1 "      with no Markdown or explanation." string.quoted.other.multiline.promptel
+21:7 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+21:9 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+21:15 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+21:16 "changeSummary" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+21:29 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+22:5 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+22:6 ";" punctuation.separator.promptel
+23:3 "}" punctuation.separator.promptel
+25:3 "constraints" keyword.control.section.promptel
+25:15 "{" punctuation.separator.promptel
+26:5 "model" variable.other.member.promptel
+26:10 ":" punctuation.separator.promptel
+26:12 "\"" string.quoted.double.promptel
+26:13 "anthropic/claude-sonnet-5-5" string.quoted.double.promptel
+26:40 "\"" string.quoted.double.promptel
+26:41 ";" punctuation.separator.promptel
+27:5 "maxTokens" variable.other.member.promptel
+27:14 ":" punctuation.separator.promptel
+27:16 "300" constant.numeric.promptel
+27:19 ";" punctuation.separator.promptel
+28:5 "stop" variable.other.member.promptel
+28:9 ":" punctuation.separator.promptel
+28:11 "[" punctuation.separator.promptel
+28:12 "\"" string.quoted.double.promptel
+28:13 "END" string.quoted.double.promptel
+28:16 "\"" string.quoted.double.promptel
+28:17 "]" punctuation.separator.promptel
+28:18 ";" punctuation.separator.promptel
+29:3 "}" punctuation.separator.promptel
+30:1 "}" punctuation.separator.promptel

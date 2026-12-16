@@ -1,0 +1,263 @@
+1:1 "// Ported from 0.3: expertPrompting moved into context, treeOfThoughts removed" comment.line.double-slash.promptel
+2:1 "// (it was never executed), hooks removed." comment.line.double-slash.promptel
+3:1 "prompt" keyword.declaration.promptel
+3:8 "StoryOutliner" entity.name.type.promptel
+3:22 "{" punctuation.separator.promptel
+4:3 "meta" keyword.control.section.promptel
+4:8 "{" punctuation.separator.promptel
+5:5 "title" variable.other.member.promptel
+5:10 ":" punctuation.separator.promptel
+5:12 "\"" string.quoted.double.promptel
+5:13 "Story outliner" string.quoted.double.promptel
+5:27 "\"" string.quoted.double.promptel
+5:28 ";" punctuation.separator.promptel
+6:5 "description" variable.other.member.promptel
+6:16 ":" punctuation.separator.promptel
+6:18 "\"" string.quoted.double.promptel
+6:19 "Turns a genre, theme and setting into a story premise, characters and plot outline." string.quoted.double.promptel
+6:102 "\"" string.quoted.double.promptel
+6:103 ";" punctuation.separator.promptel
+7:5 "useWhen" variable.other.member.promptel
+7:12 ":" punctuation.separator.promptel
+7:14 "\"" string.quoted.double.promptel
+7:15 "the user wants a story idea, a plot outline or characters for a piece of fiction" string.quoted.double.promptel
+7:95 "\"" string.quoted.double.promptel
+7:96 ";" punctuation.separator.promptel
+8:5 "version" variable.other.member.promptel
+8:12 ":" punctuation.separator.promptel
+8:14 "\"" string.quoted.double.promptel
+8:15 "1.2.0" string.quoted.double.promptel
+8:20 "\"" string.quoted.double.promptel
+8:21 ";" punctuation.separator.promptel
+9:5 "tags" variable.other.member.promptel
+9:9 ":" punctuation.separator.promptel
+9:11 "[" punctuation.separator.promptel
+9:12 "\"" string.quoted.double.promptel
+9:13 "writing" string.quoted.double.promptel
+9:20 "\"" string.quoted.double.promptel
+9:21 "," punctuation.separator.promptel
+9:23 "\"" string.quoted.double.promptel
+9:24 "fiction" string.quoted.double.promptel
+9:31 "\"" string.quoted.double.promptel
+9:32 "]" punctuation.separator.promptel
+9:33 ";" punctuation.separator.promptel
+10:3 "}" punctuation.separator.promptel
+12:3 "context" keyword.control.section.promptel
+12:11 "{" punctuation.separator.promptel
+13:5 "role" variable.other.member.promptel
+13:9 ":" punctuation.separator.promptel
+13:11 "\"" string.quoted.double.promptel
+13:12 "You are a master storyteller and creative writing coach." string.quoted.double.promptel
+13:68 "\"" string.quoted.double.promptel
+13:69 ";" punctuation.separator.promptel
+14:5 "background" variable.other.member.promptel
+14:15 ":" punctuation.separator.promptel
+14:17 "\"" string.quoted.double.promptel
+14:18 "You understand story structure, character arcs and how a theme can run through a plot without being stated." string.quoted.double.promptel
+14:125 "\"" string.quoted.double.promptel
+14:126 ";" punctuation.separator.promptel
+15:3 "}" punctuation.separator.promptel
+17:3 "params" meta.section.params.promptel keyword.control.section.promptel
+17:10 "{" meta.section.params.promptel punctuation.section.block.begin.promptel
+18:5 "genre" meta.section.params.promptel variable.parameter.promptel
+18:10 ":" meta.section.params.promptel punctuation.separator.promptel
+18:12 "string" meta.section.params.promptel storage.type.promptel
+18:18 ";" meta.section.params.promptel punctuation.separator.promptel
+19:5 "theme" meta.section.params.promptel variable.parameter.promptel
+19:10 ":" meta.section.params.promptel punctuation.separator.promptel
+19:12 "string" meta.section.params.promptel storage.type.promptel
+19:18 ";" meta.section.params.promptel punctuation.separator.promptel
+20:5 "/// How many main characters to create." meta.section.params.promptel comment.line.documentation.promptel
+21:5 "characters" meta.section.params.promptel variable.parameter.promptel
+21:15 ":" meta.section.params.promptel punctuation.separator.promptel
+21:17 "integer" meta.section.params.promptel storage.type.promptel
+21:25 "=" meta.section.params.promptel keyword.operator.promptel
+21:27 "2" meta.section.params.promptel constant.numeric.promptel
+21:28 ";" meta.section.params.promptel punctuation.separator.promptel
+22:5 "setting" meta.section.params.promptel variable.parameter.promptel
+22:12 "?" meta.section.params.promptel keyword.operator.promptel
+22:13 ":" meta.section.params.promptel punctuation.separator.promptel
+22:15 "string" meta.section.params.promptel storage.type.promptel
+22:21 ";" meta.section.params.promptel punctuation.separator.promptel
+23:3 "}" meta.section.params.promptel punctuation.section.block.end.promptel
+25:3 "body" keyword.control.section.promptel
+25:8 "{" punctuation.separator.promptel
+26:5 "text" keyword.other.text.promptel
+26:9 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+26:10 "Create a story idea in the " string.quoted.other.multiline.promptel
+26:37 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+26:39 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+26:45 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+26:46 "genre" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+26:51 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+26:52 " genre that explores the theme of \"" string.quoted.other.multiline.promptel
+26:87 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+26:89 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+26:95 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+26:96 "theme" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+26:101 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+26:102 "\"." string.quoted.other.multiline.promptel
+26:104 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+26:105 ";" punctuation.separator.promptel
+27:5 "if" meta.control.promptel keyword.control.promptel
+27:8 "(" meta.control.promptel punctuation.section.group.begin.promptel
+27:9 "params" meta.control.promptel variable.other.promptel
+27:15 "." meta.control.promptel punctuation.accessor.promptel
+27:16 "setting" meta.control.promptel variable.other.member.promptel
+27:23 ")" meta.control.promptel punctuation.section.group.end.promptel
+27:25 "{" punctuation.separator.promptel
+28:7 "text" keyword.other.text.promptel
+28:11 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+28:12 "Set the story in " string.quoted.other.multiline.promptel
+28:29 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+28:31 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+28:37 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+28:38 "setting" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+28:45 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+28:46 "." string.quoted.other.multiline.promptel
+28:47 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+28:48 ";" punctuation.separator.promptel
+29:5 "}" punctuation.separator.promptel
+29:7 "else" keyword.control.promptel
+29:12 "{" punctuation.separator.promptel
+30:7 "text" keyword.other.text.promptel
+30:11 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+30:12 "Choose a setting that sharpens the theme, and say why you chose it." string.quoted.other.multiline.promptel
+30:79 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+30:80 ";" punctuation.separator.promptel
+31:5 "}" punctuation.separator.promptel
+32:5 "text" keyword.other.text.promptel
+32:9 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+32:10 "Develop " string.quoted.other.multiline.promptel
+32:18 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+32:20 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+32:26 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+32:27 "characters" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+32:37 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+32:38 " main characters." string.quoted.other.multiline.promptel
+32:55 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+32:56 ";" punctuation.separator.promptel
+33:5 "technique" keyword.other.technique.promptel
+33:15 "{" punctuation.separator.promptel
+34:7 "chainOfThought" keyword.other.technique.promptel
+34:22 "{" punctuation.separator.promptel
+35:9 "step" keyword.other.technique.promptel
+35:13 "(" punctuation.separator.promptel
+35:14 "\"" string.quoted.double.promptel
+35:15 "Premise" string.quoted.double.promptel
+35:22 "\"" string.quoted.double.promptel
+35:23 ")" punctuation.separator.promptel
+35:25 "{" punctuation.separator.promptel
+36:11 "text" keyword.other.text.promptel
+36:15 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+36:16 "Write a premise that fits the genre and the theme." string.quoted.other.multiline.promptel
+36:66 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+36:67 ";" punctuation.separator.promptel
+37:9 "}" punctuation.separator.promptel
+38:9 "step" keyword.other.technique.promptel
+38:13 "(" punctuation.separator.promptel
+38:14 "\"" string.quoted.double.promptel
+38:15 "Characters" string.quoted.double.promptel
+38:25 "\"" string.quoted.double.promptel
+38:26 ")" punctuation.separator.promptel
+38:28 "{" punctuation.separator.promptel
+39:11 "text" keyword.other.text.promptel
+39:15 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+39:16 "Create " string.quoted.other.multiline.promptel
+39:23 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+39:25 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+39:31 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+39:32 "characters" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+39:42 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+39:43 " distinct characters, each with a motivation and a conflict." string.quoted.other.multiline.promptel
+39:103 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+39:104 ";" punctuation.separator.promptel
+40:9 "}" punctuation.separator.promptel
+41:9 "step" keyword.other.technique.promptel
+41:13 "(" punctuation.separator.promptel
+41:14 "\"" string.quoted.double.promptel
+41:15 "Plot" string.quoted.double.promptel
+41:19 "\"" string.quoted.double.promptel
+41:20 ")" punctuation.separator.promptel
+41:22 "{" punctuation.separator.promptel
+42:11 "text" keyword.other.text.promptel
+42:15 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+42:16 "Outline the inciting incident, rising action, climax and resolution." string.quoted.other.multiline.promptel
+42:84 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+42:85 ";" punctuation.separator.promptel
+43:9 "}" punctuation.separator.promptel
+44:9 "step" keyword.other.technique.promptel
+44:13 "(" punctuation.separator.promptel
+44:14 "\"" string.quoted.double.promptel
+44:15 "Theme" string.quoted.double.promptel
+44:20 "\"" string.quoted.double.promptel
+44:21 ")" punctuation.separator.promptel
+44:23 "{" punctuation.separator.promptel
+45:11 "text" keyword.other.text.promptel
+45:15 "`" string.quoted.other.multiline.promptel punctuation.definition.string.begin.promptel
+45:16 "Explain how \"" string.quoted.other.multiline.promptel
+45:29 "${" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.begin.promptel
+45:31 "params" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.promptel
+45:37 "." string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.accessor.promptel
+45:38 "theme" string.quoted.other.multiline.promptel meta.interpolation.promptel variable.other.member.promptel
+45:43 "}" string.quoted.other.multiline.promptel meta.interpolation.promptel punctuation.section.interpolation.end.promptel
+45:44 "\" shows up in the plot and the characters." string.quoted.other.multiline.promptel
+45:86 "`" string.quoted.other.multiline.promptel punctuation.definition.string.end.promptel
+45:87 ";" punctuation.separator.promptel
+46:9 "}" punctuation.separator.promptel
+47:7 "}" punctuation.separator.promptel
+48:5 "}" punctuation.separator.promptel
+49:3 "}" punctuation.separator.promptel
+51:3 "constraints" keyword.control.section.promptel
+51:15 "{" punctuation.separator.promptel
+52:5 "maxTokens" variable.other.member.promptel
+52:14 ":" punctuation.separator.promptel
+52:16 "3000" constant.numeric.promptel
+52:20 ";" punctuation.separator.promptel
+53:3 "}" punctuation.separator.promptel
+55:3 "output" keyword.control.section.promptel
+55:10 "{" punctuation.separator.promptel
+56:5 "format" variable.other.member.promptel
+56:11 ":" punctuation.separator.promptel
+56:13 "\"" string.quoted.double.promptel
+56:14 "json" string.quoted.double.promptel
+56:18 "\"" string.quoted.double.promptel
+56:19 ";" punctuation.separator.promptel
+57:5 "schema" variable.other.member.promptel
+57:11 ":" punctuation.separator.promptel
+57:13 "{" punctuation.separator.promptel
+57:15 "premise" variable.other.member.promptel
+57:22 ":" punctuation.separator.promptel
+57:24 "string" storage.type.promptel
+57:30 "," punctuation.separator.promptel
+57:32 "characters" variable.other.member.promptel
+57:42 ":" punctuation.separator.promptel
+57:44 "{" punctuation.separator.promptel
+57:46 "name" variable.other.member.promptel
+57:50 ":" punctuation.separator.promptel
+57:52 "string" storage.type.promptel
+57:58 "," punctuation.separator.promptel
+57:60 "description" variable.other.member.promptel
+57:71 ":" punctuation.separator.promptel
+57:73 "string" storage.type.promptel
+57:79 "," punctuation.separator.promptel
+57:81 "motivation" variable.other.member.promptel
+57:91 ":" punctuation.separator.promptel
+57:93 "string" storage.type.promptel
+57:100 "}" punctuation.separator.promptel
+57:101 "[" punctuation.separator.promptel
+57:102 "]" punctuation.separator.promptel
+57:103 "," punctuation.separator.promptel
+57:105 "plotOutline" variable.other.member.promptel
+57:116 ":" punctuation.separator.promptel
+57:118 "string" storage.type.promptel
+57:124 "[" punctuation.separator.promptel
+57:125 "]" punctuation.separator.promptel
+57:126 "," punctuation.separator.promptel
+57:128 "themeExploration" variable.other.member.promptel
+57:144 ":" punctuation.separator.promptel
+57:146 "string" storage.type.promptel
+57:153 "}" punctuation.separator.promptel
+57:154 ";" punctuation.separator.promptel
+58:3 "}" punctuation.separator.promptel
+59:1 "}" punctuation.separator.promptel

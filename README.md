@@ -137,6 +137,12 @@ promptel convert ticket-summary.prompt --to yaml -o ticket-summary.prompt.yml
 `.prompt.yml` holds the same thing, and conversion is lossless in both directions.
 `promptel convert <file> --check` fails when a file isn't formatted canonically.
 
+## Editor syntax highlighting
+
+Use the [TextMate grammar](editors/textmate/promptel.tmLanguage.json) for `.prompt` files.
+For VS Code, the repository includes a local extension with comment and bracket support;
+`.prompt.yml` files keep YAML highlighting. See [editor setup](editors/README.md) for installation.
+
 ## For AI agents
 
 promptel is built to be driven by Claude Code, Codex and other agents without help:

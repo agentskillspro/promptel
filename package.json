@@ -34,7 +34,8 @@
     "lint:fix": "eslint . --fix",
     "docs": "node scripts/gen-docs.js",
     "validate": "npm run lint && npm test",
-    "prepublishOnly": "npm run validate"
+    "prepublishOnly": "npm run validate",
+    "test:grammar": "node --test editors/textmate/grammar.test.js"
   },
   "keywords": [
     "agent-skills",
@@ -81,6 +82,8 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "fast-check": "^4.11.0",
-    "globals": "^17.15.0"
+    "globals": "^17.15.0",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.4.1"
   }
 }
