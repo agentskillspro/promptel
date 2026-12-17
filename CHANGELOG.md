@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- TextMate syntax highlighting for `.prompt` files, a local VS Code extension, and grammar snapshots for the examples.
+
 ## [0.4.0] - 2026-12-10
 
 A rewrite. 0.3 parsed much more than it ran: prompts without a Harmony section never reached a

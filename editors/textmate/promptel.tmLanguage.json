@@ -1,0 +1,349 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Promptel",
+  "scopeName": "source.promptel",
+  "fileTypes": [
+    "prompt"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "match": "\\b(prompt)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": {
+          "name": "keyword.declaration.promptel"
+        },
+        "2": {
+          "name": "entity.name.type.promptel"
+        }
+      }
+    },
+    {
+      "include": "#parameters"
+    },
+    {
+      "include": "#common"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "match": "///(?!/).*$",
+          "name": "comment.line.documentation.promptel"
+        },
+        {
+          "match": "//.*$",
+          "name": "comment.line.double-slash.promptel"
+        },
+        {
+          "begin": "/\\*",
+          "end": "\\*/",
+          "patterns": [],
+          "name": "comment.block.promptel"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "begin": "\"",
+          "end": "\"|$",
+          "patterns": [
+            {
+              "match": "\\\\(?:[\"\\'\\\\/bfnrt]|u[0-9a-fA-F]{4})",
+              "name": "constant.character.escape.promptel"
+            }
+          ],
+          "name": "string.quoted.double.promptel"
+        },
+        {
+          "begin": "'",
+          "end": "'|$",
+          "patterns": [
+            {
+              "match": "\\\\(?:[\"\\'\\\\/bfnrt]|u[0-9a-fA-F]{4})",
+              "name": "constant.character.escape.promptel"
+            }
+          ],
+          "name": "string.quoted.single.promptel"
+        }
+      ]
+    },
+    "literals": {
+      "patterns": [
+        {
+          "include": "#strings"
+        },
+        {
+          "match": "\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b",
+          "name": "constant.numeric.promptel"
+        },
+        {
+          "match": "\\b(?:true|false)\\b",
+          "name": "constant.language.boolean.promptel"
+        },
+        {
+          "match": "\\b(?:null|undefined)\\b",
+          "name": "constant.language.null.promptel"
+        }
+      ]
+    },
+    "expression": {
+      "patterns": [
+        {
+          "match": "(\\.)([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.promptel"
+            },
+            "2": {
+              "name": "variable.other.member.promptel"
+            }
+          }
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "match": "\\bof\\b",
+          "name": "keyword.control.promptel"
+        },
+        {
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b",
+          "name": "variable.other.promptel"
+        },
+        {
+          "match": "==|!=|<=|>=|&&|\\|\\||[!+\\-<>?:]",
+          "name": "keyword.operator.promptel"
+        },
+        {
+          "match": "[(),\\[\\]]",
+          "name": "punctuation.separator.promptel"
+        }
+      ]
+    },
+    "interpolation": {
+      "begin": "\\$\\{",
+      "end": "\\}|(?=`)",
+      "patterns": [
+        {
+          "include": "#expression"
+        }
+      ],
+      "name": "meta.interpolation.promptel",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.begin.promptel"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.end.promptel"
+        }
+      }
+    },
+    "text": {
+      "begin": "`",
+      "end": "`",
+      "patterns": [
+        {
+          "match": "\\\\(?:[`\\\\]|\\$\\{)",
+          "name": "constant.character.escape.promptel"
+        },
+        {
+          "include": "#interpolation"
+        }
+      ],
+      "name": "string.quoted.other.multiline.promptel",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.promptel"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.promptel"
+        }
+      }
+    },
+    "keys": {
+      "patterns": [
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(\\?)?(?=\\s*:)",
+          "captures": {
+            "1": {
+              "name": "variable.other.member.promptel"
+            },
+            "2": {
+              "name": "keyword.operator.promptel"
+            }
+          }
+        }
+      ]
+    },
+    "types": {
+      "match": "\\b(?:string|number|integer|boolean|any)\\b",
+      "name": "storage.type.promptel"
+    },
+    "parameters": {
+      "begin": "\\b(params)\\s*(\\{)",
+      "end": "\\}",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(\\?)?(?=\\s*:)",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.promptel"
+            },
+            "2": {
+              "name": "keyword.operator.promptel"
+            }
+          }
+        },
+        {
+          "include": "#object"
+        },
+        {
+          "include": "#common"
+        }
+      ],
+      "name": "meta.section.params.promptel",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.section.promptel"
+        },
+        "2": {
+          "name": "punctuation.section.block.begin.promptel"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.block.end.promptel"
+        }
+      }
+    },
+    "object": {
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        {
+          "include": "#object"
+        },
+        {
+          "include": "#common"
+        }
+      ],
+      "name": "meta.block.promptel",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.block.begin.promptel"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.block.end.promptel"
+        }
+      }
+    },
+    "condition": {
+      "begin": "\\b(if|for)\\s*(\\()",
+      "end": "\\)",
+      "patterns": [
+        {
+          "include": "#parentheses"
+        },
+        {
+          "include": "#expression"
+        }
+      ],
+      "name": "meta.control.promptel",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.promptel"
+        },
+        "2": {
+          "name": "punctuation.section.group.begin.promptel"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.group.end.promptel"
+        }
+      }
+    },
+    "parentheses": {
+      "begin": "\\(",
+      "end": "\\)",
+      "patterns": [
+        {
+          "include": "#parentheses"
+        },
+        {
+          "include": "#expression"
+        }
+      ],
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.group.begin.promptel"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.group.end.promptel"
+        }
+      }
+    },
+    "common": {
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#keys"
+        },
+        {
+          "include": "#text"
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "include": "#condition"
+        },
+        {
+          "match": "\\b(?:meta|context|params|body|constraints|output)\\b",
+          "name": "keyword.control.section.promptel"
+        },
+        {
+          "match": "\\b(?:technique|chainOfThought|fewShot|step|example|instruction)\\b",
+          "name": "keyword.other.technique.promptel"
+        },
+        {
+          "match": "\\b(?:if|else|for|of)\\b",
+          "name": "keyword.control.promptel"
+        },
+        {
+          "match": "\\btext\\b(?=\\s*[`\"\\'])",
+          "name": "keyword.other.text.promptel"
+        },
+        {
+          "include": "#types"
+        },
+        {
+          "match": "==|!=|<=|>=|&&|\\|\\||[=!+\\-<>?|]",
+          "name": "keyword.operator.promptel"
+        },
+        {
+          "match": "[:;,\\.()\\[\\]{}]",
+          "name": "punctuation.separator.promptel"
+        }
+      ]
+    }
+  }
+}

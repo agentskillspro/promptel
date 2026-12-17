@@ -1,0 +1,43 @@
+{
+  "name": "promptel-editors",
+  "displayName": "Promptel",
+  "description": "Syntax highlighting for Promptel files",
+  "version": "0.0.1",
+  "publisher": "agentskillspro",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "promptel",
+        "aliases": [
+          "Promptel",
+          "prompt"
+        ],
+        "extensions": [
+          ".prompt"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "yaml",
+        "extensions": [
+          ".prompt.yml"
+        ]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "promptel",
+        "scopeName": "source.promptel",
+        "path": "./textmate/promptel.tmLanguage.json"
+      }
+    ]
+  },
+  "type": "module"
+}
