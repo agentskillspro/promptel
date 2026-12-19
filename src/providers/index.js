@@ -37,7 +37,7 @@ registerProvider(anthropicProvider);
 for (const p of openaiFamily) registerProvider(p);
 registerProvider(mockProvider);
 
-const KEY_ORDER = ['anthropic', 'openai', 'groq', 'openrouter', 'mistral', 'deepseek'];
+const KEY_ORDER = ['anthropic', 'openai', 'groq', 'openrouter', 'mistral', 'deepseek', 'gemini'];
 
 /** Infer a provider from a bare model name. */
 function inferProvider(model) {

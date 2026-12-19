@@ -162,7 +162,7 @@ export async function runCli(argv, io = {}) {
   PARAM_OPTS(common(program.command('run').argument('<file>', 'prompt file')))
     .description('render the prompt, call a model, and check the answer against the output section')
     .option('-m, --model <model>', 'provider/model, e.g. anthropic/claude-sonnet-5-5, openai/gpt-5-mini, mock')
-    .option('--provider <name>', 'provider: anthropic, openai, groq, openrouter, ollama, openai-compatible, mock')
+    .option('--provider <name>', 'provider: anthropic, openai, groq, openrouter, mistral, deepseek, gemini, ollama, openai-compatible, mock')
     .option('--base-url <url>', 'API base URL (for ollama, openai-compatible, or a proxy)')
     .option('--dry-run', 'show the request (host, body) without sending it')
     .option('--raw', 'print only the answer (the text, or the JSON output)')

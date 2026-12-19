@@ -5,7 +5,7 @@ promptel turns a prompt into a typed source file. You write it once as a
 
 - `validate` it: syntax, types and references are checked, offline
 - `render` it: see the exact request a model would receive, offline
-- `run` it: on Anthropic, OpenAI, Groq, OpenRouter, Ollama, any OpenAI-compatible API, or an offline mock
+- `run` it: on Anthropic, OpenAI, Groq, OpenRouter, Mistral, DeepSeek, Gemini, Ollama, any OpenAI-compatible API, or an offline mock
 - `compile` it: into a Claude Agent Skill (`SKILL.md`), an MCP prompt, or JSON
 - serve it over MCP: `promptel mcp`
 
@@ -276,13 +276,14 @@ Unknown params are an error (`PT303`), so typos are caught.
 | OpenRouter | `openrouter/<vendor>/<model>` | `OPENROUTER_API_KEY` | `anthropic/claude-sonnet-5-5` |
 | Mistral | `mistral/mistral-small-latest` | `MISTRAL_API_KEY` | `mistral-small-latest` |
 | DeepSeek | `deepseek/deepseek-chat` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| Gemini | `gemini/gemini-2.5-flash` | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | `gemini-2.5-flash` |
 | Ollama | `ollama/llama3.3` | none | `llama3.3` |
 | Any OpenAI-compatible API | `openai-compatible/<model>` with `--base-url` | `PROMPTEL_API_KEY` | |
 | Offline mock | `mock` | none | |
 
 Which model runs, first match wins: `--model` (or `--provider`), the file's `constraints.model`,
 `PROMPTEL_MODEL`, `PROMPTEL_PROVIDER`, then the first provider whose key is set (Anthropic, OpenAI,
-Groq, OpenRouter). With none of these, `run` fails with `PT401` instead of guessing. The envelope
+Groq, OpenRouter, Mistral, DeepSeek, Gemini). With none of these, `run` fails with `PT401` instead of guessing. The envelope
 always says which provider, model and host were used.
 
 Settings that a model does not accept are not sent and produce warning `PT801`. For example,
