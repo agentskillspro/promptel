@@ -148,8 +148,9 @@ Options:
   --stdin-param <name>    read this param's value from stdin
   -m, --model <model>     provider/model, e.g. anthropic/claude-sonnet-5-5,
                           openai/gpt-5-mini, mock
-  --provider <name>       provider: anthropic, openai, groq, openrouter, ollama,
-                          openai-compatible, mock
+  --provider <name>       provider: anthropic, openai, groq, openrouter,
+                          mistral, deepseek, gemini, ollama, openai-compatible,
+                          mock
   --base-url <url>        API base URL (for ollama, openai-compatible, or a
                           proxy)
   --dry-run               show the request (host, body) without sending it
