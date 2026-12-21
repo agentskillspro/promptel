@@ -4,6 +4,11 @@
 
 ### Added
 - TextMate syntax highlighting for `.prompt` files, a local VS Code extension, and grammar snapshots for the examples.
+- Provider presets for Mistral, DeepSeek and Gemini (OpenAI-compatible endpoint).
+- A constrained plain-text commit-message example.
+
+### Fixed
+- `--params @file` errors now name the specific problem and the resolved path.
 
 ## [0.4.0] - 2026-12-10
 

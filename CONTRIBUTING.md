@@ -10,6 +10,12 @@ Thanks for helping. The short version:
 
 Bug reports are most useful with the `--json` output of the failing command and the prompt file.
 
+## Releasing
+
+1. Move the `[Unreleased]` entries in `CHANGELOG.md` under a new `## [X.Y.Z] - YYYY-MM-DD` heading, and set the same version in `package.json` and `packages/promptel-alias/package.json`.
+2. Tag the commit `vX.Y.Z` and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The release workflow builds and publishes every package and creates the GitHub release with that changelog section as its notes. It stops before publishing if the section is missing.
+
 ## Finding something to work on
 
 Open work is on the [AgentSkillsPro roadmap board](https://github.com/orgs/agentskillspro/projects/1). Issues labelled `good first issue` are small and self-contained; `agent-ready` issues name the files and say exactly when the work is done. Comment on an issue before you start so nobody duplicates the work, and link it from your PR.
