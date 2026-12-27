@@ -10,6 +10,10 @@
       "types": "./index.d.ts",
       "default": "./src/index.js"
     },
+    "./ai-sdk": {
+      "types": "./ai-sdk.d.ts",
+      "default": "./src/ai-sdk.js"
+    },
     "./browser": "./src/browser.js",
     "./package.json": "./package.json",
     "./bin": "./bin/promptel.js"
@@ -22,6 +26,7 @@
     "src",
     "skill",
     "index.d.ts",
+    "ai-sdk.d.ts",
     "llms.txt",
     "README.md",
     "CHANGELOG.md",
