@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import fcBase from 'fast-check';
+import * as fcBase from 'fast-check';
 
 // Plain objects (fast-check defaults to null-prototype records, which strict deepEqual rejects).
 const fc = { ...fcBase, record: (model, opts = {}) => fcBase.record(model, { noNullPrototype: true, ...opts }) };
