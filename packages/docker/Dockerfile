@@ -4,7 +4,7 @@
 #
 # Built by the release workflow from the standalone bundle:
 #   docker build -f packages/docker/Dockerfile --build-arg VERSION=<v> dist/
-FROM node:24-alpine
+FROM node:26-alpine
 ARG VERSION
 LABEL org.opencontainers.image.title="promptel" \
       org.opencontainers.image.description="Typed prompt files: validate, run on any model, ship as Claude skills" \
