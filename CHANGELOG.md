@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Dependency-free `./ai-sdk` adapter for Vercel AI SDK call arguments and plain output JSON Schema.
 - TextMate syntax highlighting for `.prompt` files, a local VS Code extension, and grammar snapshots for the examples.
 - Provider presets for Mistral, DeepSeek and Gemini (OpenAI-compatible endpoint).
 - A constrained plain-text commit-message example.

@@ -64,6 +64,47 @@ its own. Every release also has a standalone `promptel-<version>.tgz` (unpack it
 on the [releases page](https://github.com/agentskillspro/promptel/releases).
 Also usable as a library: `import { render, run } from '@agentskillspro/promptel'`.
 
+## Use with the Vercel AI SDK
+
+The optional, offline `@agentskillspro/promptel/ai-sdk` adapter turns source text into
+AI SDK 5 call arguments. It adds no dependency on `ai`; use the SDK and model already
+configured in your app.
+
+```js
+import { generateText, generateObject, jsonSchema } from 'ai';
+import { toAISDK } from '@agentskillspro/promptel/ai-sdk';
+
+// src is your .prompt or .prompt.yml text, params are its values,
+// and model is your app's AI SDK model.
+const { schema, ...args } = toAISDK(src, params);
+if (schema) {
+  const { object } = await generateObject({ model, ...args, schema: jsonSchema(schema) });
+  console.log(object);
+} else {
+  const { text } = await generateText({ model, ...args });
+  console.log(text);
+}
+```
+
+`toAISDK` uses the normal promptel renderer and throws the existing `PromptelError` on
+invalid source or params. It maps `maxTokens` to `maxOutputTokens`, `stop` to
+`stopSequences`, and passes through `temperature`, `topP` and the rendered messages.
+Unset settings and absent system text are omitted; zero values are retained. The model
+and provider-specific reasoning effort remain your app's responsibility.
+
+The `schema` field is plain JSON Schema, present only for a JSON output with a schema.
+The adapter neither calls a model nor validates a returned answer: configure output
+validation in your SDK app (for example via `jsonSchema`'s `validate` option) as needed.
+See the [AI SDK 5 example](examples/ai-sdk.mjs), which uses the invoice fixture and
+an offline SDK mock. To run it in an app with promptel and `ai@5` installed, copy
+`ai-sdk.mjs` and `invoice_extractor.prompt.yml` into the same directory and run
+`node ai-sdk.mjs`.
+
+AI SDK 6 deprecated `generateObject` in favor of `generateText` with
+`output: Output.object({ schema: jsonSchema(schema) })`. For later SDK versions,
+consult the [SDK migration guide](https://ai-sdk.dev/docs/migration-guides/migration-guide-6-0)
+and adapt the call arguments to your installed version; this example targets AI SDK 5.
+
 ## What do you need?
 
 ### "I keep copy-pasting the same prompt"
